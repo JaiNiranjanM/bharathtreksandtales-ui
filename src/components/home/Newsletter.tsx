@@ -30,6 +30,8 @@ export function Newsletter() {
             type="email"
             required
             placeholder="you@example.com"
+            // Email-autofill browser extensions add attributes to this field before React loads.
+            suppressHydrationWarning
             className="w-full rounded-full bg-white/10 px-5 py-3 text-sm placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-gold"
           />
           <Button type="submit" variant="saffron" className="shrink-0">
