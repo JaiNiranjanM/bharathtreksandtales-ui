@@ -2,7 +2,6 @@ import "server-only";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
 
 /** True when the server-side Firebase service account is configured. */
 export function isFirebaseConfigured() {
@@ -34,5 +33,5 @@ function getAdminApp(): App {
 }
 
 export const adminAuth = () => getAuth(getAdminApp());
-export const adminDb = () => getFirestore(getAdminApp());
-export const adminBucket = () => getStorage(getAdminApp()).bucket();
+export const adminDb = () =>
+  process.env.FIRESTORE_DATABASE_ID ? getFirestore(getAdminApp(), process.env.FIRESTORE_DATABASE_ID) : getFirestore(getAdminApp());

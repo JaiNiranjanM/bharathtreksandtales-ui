@@ -2,8 +2,9 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import mammoth from "mammoth";
-import { adminBucket } from "../firebase/admin";
+import { getObjectBuffer } from "../storage/r2";
 import { aiTripSchema, type AiTrip, type UploadedFileRef } from "../trip-schema";
+import { generateWithGemini } from "./gemini";
 
 const MODEL = "claude-sonnet-5-5";
 // Server-side fallback: if a request is declined, the API retries it on a fallback model.
@@ -20,10 +21,9 @@ async function buildItineraryBlocks(
   pastedText: string
 ): Promise<ContentBlock[]> {
   const blocks: ContentBlock[] = [];
-  const bucket = adminBucket();
 
   for (const file of files) {
-    const [buffer] = await bucket.file(file.path).download();
+    const buffer = await getObjectBuffer("private", file.path);
     const type = file.contentType.toLowerCase();
     const name = file.name.toLowerCase();
 
@@ -178,6 +178,12 @@ export async function generateTripFromItinerary(input: {
   notes: string;
   research: boolean;
 }): Promise<AiTrip> {
+  // AI_PROVIDER=gemini|claude forces one. Otherwise Claude is used when its key is set, else free Gemini.
+  const provider = process.env.AI_PROVIDER ?? (process.env.ANTHROPIC_API_KEY ? "claude" : "gemini");
+  if (provider === "gemini") {
+    return generateWithGemini(input, { research: RESEARCH_SYSTEM, extract: EXTRACT_SYSTEM });
+  }
+
   const client = new Anthropic();
   const itinerary = await buildItineraryBlocks(input.files, input.pastedText);
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { adminBucket } from "../firebase/admin";
+import { deleteKeys, putObject } from "../storage/r2";
 import { BILL_TYPES, MAX_BILLS_PER_EXPENSE, MAX_BILL_BYTES } from "./schemas";
 import type { BillRef } from "./core";
 
@@ -48,28 +48,16 @@ export async function prepareBills(files: File[], alreadyAttached = 0): Promise<
 const safeName = (name: string) => name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80) || "bill";
 
 export async function saveBills(batchId: string, expenseId: string, bills: PreparedBill[]): Promise<BillRef[]> {
-  const bucket = adminBucket();
   return Promise.all(
     bills.map(async (bill, i) => {
       const path = `batches/${batchId}/bills/${expenseId}/${Date.now()}-${i}-${safeName(bill.name)}`;
-      await bucket.file(path).save(bill.buffer, {
-        contentType: bill.type,
-        resumable: false,
-        metadata: { cacheControl: "private, max-age=0" },
-      });
+      await putObject("private", path, bill.buffer, bill.type);
       return { path, name: bill.name, contentType: bill.type, size: bill.buffer.length };
     })
   );
 }
 
 export async function deleteBillFiles(paths: string[]) {
-  const bucket = adminBucket();
-  await Promise.all(
-    paths.map((p) =>
-      bucket
-        .file(p)
-        .delete({ ignoreNotFound: true })
-        .catch((err) => console.error("Could not delete bill file", p, err))
-    )
-  );
+  if (paths.length === 0) return;
+  await deleteKeys("private", paths).catch((err) => console.error("Could not delete bill files", paths, err));
 }

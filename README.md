@@ -20,7 +20,7 @@ npm run dev                  # http://localhost:3000
 
 ### How generation works
 
-1. The browser uploads files to Firebase Storage under `trips/<id>/`.
+1. The browser uploads files to Cloudflare R2 under `trips/<id>/` (through a short-lived link from `/api/admin/uploads`).
 2. `POST /api/admin/trips` creates a draft and, in the background (`after()`), calls Claude:
    - **Research:** Claude reads the itinerary and uses web search to gather altitude, distance, weather,
      best season, temples, permits and safety facts (optional; you can turn it off per trip).
@@ -60,8 +60,7 @@ Everything is read and written on the server. Bill files are private and are sho
 2. **Authentication → Sign-in method:** enable *Email/Password*. Under **Users**, add the admin user
    (the same email as `ADMIN_EMAIL`).
 3. **Firestore Database:** create it (production mode). Paste `firestore.rules` into the Rules tab.
-4. **Storage:** create the default bucket. Paste `storage.rules` into the Rules tab, replacing
-   `you@example.com` with your admin email.
+4. **Files:** stored on Cloudflare R2, not Firebase Storage. See `docs/setup-guide.md`, section 5.
 5. **Project settings → General → Your apps:** add a Web app and copy its config into the
    `NEXT_PUBLIC_FIREBASE_*` variables.
 6. **Project settings → Service accounts → Generate new private key:** copy `project_id`,

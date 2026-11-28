@@ -13,7 +13,7 @@ export default async function AdminTripsPage() {
   // Layouts and pages render in parallel, so each page checks auth before loading data.
   await requireAdminPage();
   const trips = await listTripsForAdmin();
-  const missingAi = !process.env.ANTHROPIC_API_KEY;
+  const missingAi = !process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY;
 
   return (
     <div>
@@ -34,7 +34,7 @@ export default async function AdminTripsPage() {
 
       {missingAi && (
         <p className="mt-6 rounded-xl bg-saffron/10 p-4 text-sm text-saffron">
-          ANTHROPIC_API_KEY is not set, so AI generation will fail. Add it to .env.local and restart the server.
+          No AI key is set (GEMINI_API_KEY or ANTHROPIC_API_KEY), so AI generation will fail. Add one to .env.local and restart the server.
         </p>
       )}
 

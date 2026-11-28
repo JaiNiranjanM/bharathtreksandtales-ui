@@ -1,5 +1,6 @@
 import "server-only";
-import { adminBucket, adminDb } from "../firebase/admin";
+import { adminDb } from "../firebase/admin";
+import { deletePrefix, signedReadUrl } from "../storage/r2";
 import type {
   AdvanceDoc,
   BatchDoc,
@@ -123,18 +124,13 @@ export async function getExpense(batchId: string, expenseId: string): Promise<Ex
 /** Expenses with 20-minute download links for their bills. The bill files themselves stay private. */
 export async function listExpenses(batchId: string): Promise<ExpenseView[]> {
   const docs = await listExpenseDocs(batchId);
-  const bucket = adminBucket();
   return Promise.all(
     docs.map(async (e) => ({
       ...e,
       billLinks: await Promise.all(
         e.bills.map(async (b) => {
           try {
-            const [url] = await bucket.file(b.path).getSignedUrl({
-              version: "v4",
-              action: "read",
-              expires: Date.now() + 20 * 60 * 1000,
-            });
+            const url = await signedReadUrl("private", b.path);
             return { name: b.name, url, contentType: b.contentType };
           } catch (err) {
             console.error("Could not sign bill link", b.path, err);
@@ -161,7 +157,5 @@ export async function getCaptain(uid: string): Promise<CaptainDoc | null> {
 /** Removes a batch and everything under it, including the bill files. */
 export async function deleteBatchCompletely(id: string) {
   await adminDb().recursiveDelete(batchRef(id));
-  await adminBucket()
-    .deleteFiles({ prefix: `batches/${id}/` })
-    .catch((err) => console.error("Failed to delete batch files", err));
+  await deletePrefix("private", `batches/${id}/`).catch((err) => console.error("Failed to delete batch files", err));
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
-import { adminBucket } from "@/lib/firebase/admin";
+import { deletePrefix } from "@/lib/storage/r2";
 import { flattenItineraryDays } from "@/lib/data";
 import { tripInputSchema } from "@/lib/trip-schema";
 import { getTrip, isSlugTaken, tripsCollection, TRIPS_TAG } from "@/lib/trips";
@@ -76,9 +76,11 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   await tripsCollection().doc(id).delete();
-  await adminBucket()
-    .deleteFiles({ prefix: `trips/${id}/` })
-    .catch((err) => console.error("Failed to delete trip files", err));
+  await Promise.all(
+    (["public", "private"] as const).map((area) =>
+      deletePrefix(area, `trips/${id}/`).catch((err) => console.error("Failed to delete trip files", err))
+    )
+  );
   if (existing.status === "published") revalidateTag(TRIPS_TAG);
   return NextResponse.json({ ok: true });
 }
