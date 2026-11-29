@@ -152,11 +152,6 @@ export function Hero3DIntro() {
     { y: mtn5Y, x: mtn5X },
   ];
 
-  // The climber sits on the 4th ridge (night_mountain_2) and shares its
-  // exact motion values so it stays visually glued to that slope.
-  const climberY = mtn4Y;
-  const climberX = mtn4X;
-
   function handleMouseMove(e: React.MouseEvent<HTMLDivElement>) {
     const rect = sceneRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -265,12 +260,16 @@ export function Hero3DIntro() {
             {MOUNTAIN_LAYERS.map((layer, i) => (
               <div
                 key={layer.src}
-                className="absolute bottom-0"
+                className="absolute bottom-0 w-[var(--m0)] sm:w-[var(--m1)] lg:w-[var(--m2)]"
                 style={{
                   left: `${50 + layer.offsetPercent}%`,
-                  width: `${layer.widthPercent}%`,
-                  transform: "translateX(-50%)",
                   zIndex: layer.zIndex,
+                  transform: "translateX(-50%)",
+                  // Phones are tall and narrow, so the ridges are drawn much wider than the screen
+                  // (the sides crop) to keep them big instead of a thin strip at the bottom.
+                  ["--m0" as string]: `${layer.widthPercent * 2}%`,
+                  ["--m1" as string]: `${layer.widthPercent * 1.4}%`,
+                  ["--m2" as string]: `${layer.widthPercent}%`,
                 }}
               >
                 <motion.div
@@ -294,26 +293,6 @@ export function Hero3DIntro() {
                 </motion.div>
               </div>
             ))}
-
-            {/* trekker climbing the mid-front ridge, synced to its motion */}
-            <motion.div
-              className="absolute bottom-[13%] left-[26%] z-[6]"
-              style={{ y: climberY, x: climberX, willChange: "transform" }}
-            >
-              <motion.div
-                className="inline-block"
-                animate={{ y: [0, -5, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-              >
-                <Image
-                  src="/night_climbing_trimmed.png"
-                  alt="Trekker climbing the mountain"
-                  width={400}
-                  height={520}
-                  className="h-20 w-auto object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)] sm:h-24 md:h-28"
-                />
-              </motion.div>
-            </motion.div>
 
             {/* drifting incense / mist wisps */}
             {Array.from({ length: 5 }).map((_, i) => (
