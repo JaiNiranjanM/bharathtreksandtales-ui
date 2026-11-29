@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { FileText, ImagePlus, Loader2, Sparkles, Star, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { newTripId, uploadPhoto, uploadSourceFile } from "@/lib/firebase/upload";
+import { categories } from "@/lib/data";
+import { cn } from "@/lib/utils";
 import { DateListEditor, Field, Section, inputClass } from "./fields";
 
 const ITINERARY_ACCEPT = ".pdf,.docx,.txt,.md,image/png,image/jpeg,image/webp,image/gif";
@@ -20,6 +22,7 @@ export function NewTripForm() {
   const [discountPrice, setDiscountPrice] = useState("");
   const [seats, setSeats] = useState("20");
   const [departures, setDepartures] = useState<string[]>([]);
+  const [tripTypes, setTripTypes] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [research, setResearch] = useState(true);
   const [status, setStatus] = useState("");
@@ -64,6 +67,7 @@ export function NewTripForm() {
           discountPrice: Number(discountPrice) || 0,
           seatsLeft: Number(seats) || 0,
           departures,
+          categories: tripTypes,
           notes,
           research,
         }),
@@ -139,7 +143,32 @@ export function NewTripForm() {
         )}
       </Section>
 
-      <Section title="3. Price, seats & dates" description="Leave the price empty to use the price from the itinerary, if it has one.">
+      <Section
+        title="3. Trip type"
+        description="Pick every type that fits, for example Trekking + Spiritual + Family. Leave empty to let AI decide."
+      >
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => {
+            const active = tripTypes.includes(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTripTypes(active ? tripTypes.filter((x) => x !== c.id) : [...tripTypes, c.id])}
+                className={cn(
+                  "rounded-full border px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer",
+                  active ? "border-royal bg-royal text-white" : "border-foreground/15 hover:bg-foreground/5"
+                )}
+              >
+                {c.icon} {c.label}
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section title="4. Price, seats & dates" description="Leave the price empty to use the price from the itinerary, if it has one.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Price (₹ / person)">
             <input type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} className={inputClass} />
@@ -162,7 +191,7 @@ export function NewTripForm() {
         </Field>
       </Section>
 
-      <Section title="4. AI options">
+      <Section title="5. AI options">
         <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"
