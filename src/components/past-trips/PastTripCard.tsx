@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { MapPin, Calendar, Users } from "lucide-react";
-import { formatGroups, isHotlinkedPhoto, type CompletedTrip } from "@/lib/completedTrips";
+import { formatGroups, getTripRuns, isHotlinkedPhoto, type CompletedTrip } from "@/lib/completedTrips";
+import { RunsBadge } from "./TrailFlags";
 import { Badge } from "@/components/ui/badge";
 
 export function PastTripCard({ trip, index = 0 }: { trip: CompletedTrip; index?: number }) {
@@ -54,6 +55,8 @@ export function PastTripCard({ trip, index = 0 }: { trip: CompletedTrip; index?:
         <p className="mt-2 flex items-center gap-1.5 text-xs opacity-70">
           <Users size={12} /> Groups from {formatGroups(trip.groupsFrom)}
         </p>
+
+        <RunsBadge count={getTripRuns(trip).count} className="mt-3" />
 
         <p className="mt-3 line-clamp-2 flex-1 text-xs opacity-70">{trip.highlights[0]}</p>
 
