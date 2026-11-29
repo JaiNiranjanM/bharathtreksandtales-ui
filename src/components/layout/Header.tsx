@@ -41,9 +41,9 @@ export function Header() {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6">
         <Link href="/" className="flex items-center gap-2.5">
-          <Image src="/btt_logo_icon.png" alt="" width={40} height={57} className="h-9 w-auto" priority />
+          <Image src="/btt_logo_icon.webp" alt="" width={40} height={57} className="h-9 w-auto" priority />
           <Image
-            src="/btt_label_trimmed.png"
+            src="/btt_label_trimmed.webp"
             alt="Bharath Treks & Tales"
             width={597}
             height={146}

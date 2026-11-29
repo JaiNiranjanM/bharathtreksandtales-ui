@@ -2,9 +2,11 @@
 
 import { useRef } from "react";
 import Image from "next/image";
+import { cn } from "@/lib/utils";
 import {
   motion,
   useMotionValue,
+  useInView,
   useScroll,
   useSpring,
   useTransform,
@@ -26,20 +28,20 @@ interface MountainSpec {
 // "ridge behind ridge" silhouette instead of one image poking above another
 // at random. Every layer spans the full viewport width — no gaps at the edges.
 const MOUNTAIN_LAYERS: MountainSpec[] = [
-  { src: "/night_mountain_2_trimmed.png", opacity: 0.45, brightness: 0.55, zIndex: 1, widthPercent: 102, offsetPercent: 0 },
-  { src: "/night_mountain_6_trimmed.png", opacity: 0.6, brightness: 0.65, zIndex: 2, widthPercent: 102, offsetPercent: 0 },
-  { src: "/night_mountain_5_trimmed.png", opacity: 0.75, brightness: 0.75, zIndex: 3, widthPercent: 102, offsetPercent: 0 },
-  { src: "/night_mountain_3_trimmed.png", opacity: 0.88, brightness: 0.85, zIndex: 4, widthPercent: 102, offsetPercent: 0 },
-  { src: "/night_mountain_4_trimmed.png", opacity: 1, brightness: 0.9, zIndex: 5, widthPercent: 102, offsetPercent: 0 },
+  { src: "/night_mountain_2_trimmed.webp", opacity: 0.45, brightness: 0.55, zIndex: 1, widthPercent: 102, offsetPercent: 0 },
+  { src: "/night_mountain_6_trimmed.webp", opacity: 0.6, brightness: 0.65, zIndex: 2, widthPercent: 102, offsetPercent: 0 },
+  { src: "/night_mountain_5_trimmed.webp", opacity: 0.75, brightness: 0.75, zIndex: 3, widthPercent: 102, offsetPercent: 0 },
+  { src: "/night_mountain_3_trimmed.webp", opacity: 0.88, brightness: 0.85, zIndex: 4, widthPercent: 102, offsetPercent: 0 },
+  { src: "/night_mountain_4_trimmed.webp", opacity: 1, brightness: 0.9, zIndex: 5, widthPercent: 102, offsetPercent: 0 },
 ];
 
 const devotees = [
-  "/devotees_1_trimmed.png",
-  "/devotees_2_trimmed.png",
-  "/devotees_3_trimmed.png",
-  "/devotees_4_trimmed.png",
-  "/devotees_5_trimmed.png",
-  "/devotees_6_trimmed.png",
+  "/devotees_1_trimmed.webp",
+  "/devotees_2_trimmed.webp",
+  "/devotees_3_trimmed.webp",
+  "/devotees_4_trimmed.webp",
+  "/devotees_5_trimmed.webp",
+  "/devotees_6_trimmed.webp",
 ];
 
 const ORBIT_RADIUS_X = 230;
@@ -90,6 +92,9 @@ function Cloud({ width }: { width: number }) {
 export function Hero3DIntro() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
+  // Every looping animation below only runs while the hero is on screen. Once you scroll past it
+  // they stop, so the rest of the page isn't competing with an invisible scene.
+  const inView = useInView(sectionRef, { margin: "150px 0px" });
 
   // Scroll-scrubbed progress across the whole (tall) section, while the
   // inner scene stays visually pinned via `sticky`.
@@ -141,8 +146,10 @@ export function Hero3DIntro() {
   const rotateY3d = useTransform(springX, [-0.5, 0.5], [-5, 5]);
   const rotateX3d = useTransform(springY, [-0.5, 0.5], [5, -5]);
 
-  const glowX = useTransform(springX, [-0.5, 0.5], ["10%", "90%"]);
-  const glowY = useTransform(springY, [-0.5, 0.5], ["10%", "90%"]);
+  // The scene fills the viewport, so viewport units place the glow; moving it with a transform
+  // (not left/top) keeps it on the GPU instead of re-laying-out the page on every mouse move.
+  const glowX = useTransform(springX, [-0.5, 0.5], ["10vw", "90vw"]);
+  const glowY = useTransform(springY, [-0.5, 0.5], ["10vh", "90vh"]);
 
   const mountainMotion = [
     { y: mtn1Y, x: mtn1X },
@@ -170,7 +177,7 @@ export function Hero3DIntro() {
         ref={sceneRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        className="sticky top-0 h-screen w-full overflow-hidden bg-[#0b1024]"
+        className={cn("sticky top-0 h-screen w-full overflow-hidden bg-[#0b1024]", !inView && "hero-paused")}
         style={{ perspective: 1400 }}
       >
         {/* night sky, with the day sky fading in over it in the light theme */}
@@ -179,12 +186,10 @@ export function Hero3DIntro() {
 
         {/* cursor-following glow orb (incense / divine light) */}
         <motion.div
-          className="pointer-events-none absolute h-[420px] w-[420px] rounded-full blur-3xl"
+          className="pointer-events-none absolute -left-[210px] -top-[210px] h-[420px] w-[420px] rounded-full"
           style={{
-            left: glowX,
-            top: glowY,
-            x: "-50%",
-            y: "-50%",
+            x: glowX,
+            y: glowY,
             willChange: "transform",
             background:
               "radial-gradient(circle, rgba(244,214,117,0.35) 0%, rgba(234,88,12,0.12) 45%, transparent 70%)",
@@ -298,14 +303,15 @@ export function Hero3DIntro() {
             {Array.from({ length: 5 }).map((_, i) => (
               <motion.span
                 key={i}
-                className="absolute bottom-[10%] rounded-full bg-gold/20 blur-2xl"
+                className="absolute bottom-[10%] rounded-full"
                 style={{
                   left: `${20 + i * 14}%`,
                   width: 40 + (i % 3) * 20,
                   height: 90 + (i % 3) * 30,
                   willChange: "transform, opacity",
+                  background: "radial-gradient(closest-side, rgba(212,175,55,0.3), transparent)",
                 }}
-                animate={{ y: [0, -140, -280], opacity: [0, 0.5, 0] }}
+                animate={inView ? { y: [0, -140, -280], opacity: [0, 0.5, 0] } : undefined}
                 transition={{
                   duration: 6 + (i % 3),
                   repeat: Infinity,
@@ -331,11 +337,11 @@ export function Hero3DIntro() {
             <motion.div
               className="inline-block"
               style={{ filter: "drop-shadow(0 0 28px rgba(245,158,11,0.6))" }}
-              animate={{ y: [0, -8, 0] }}
+              animate={inView ? { y: [0, -8, 0] } : undefined}
               transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
             >
               <Image
-                src="/temple_trimmed.png"
+                src="/temple_trimmed.webp"
                 alt="Temple"
                 width={900}
                 height={900}
@@ -379,7 +385,7 @@ export function Hero3DIntro() {
                       willChange: "transform",
                       zIndex: backHalf ? 5 : 15,
                     }}
-                    animate={{ x: xs, y: ys }}
+                    animate={inView ? { x: xs, y: ys } : undefined}
                     transition={{ duration: ORBIT_DURATION, repeat: Infinity, ease: "linear" }}
                   >
                     <Image
@@ -453,12 +459,12 @@ export function Hero3DIntro() {
         >
           Scroll to continue
           <motion.span
-            animate={{ y: [0, 6, 0] }}
+            animate={inView ? { y: [0, 6, 0] } : undefined}
             transition={{ duration: 1.6, repeat: Infinity }}
             className="h-8 w-5 rounded-full border border-white/30 p-1"
           >
             <motion.span
-              animate={{ y: [0, 10, 0], opacity: [1, 0, 1] }}
+              animate={inView ? { y: [0, 10, 0], opacity: [1, 0, 1] } : undefined}
               transition={{ duration: 1.6, repeat: Infinity }}
               className="block h-1.5 w-1.5 rounded-full bg-gold"
             />

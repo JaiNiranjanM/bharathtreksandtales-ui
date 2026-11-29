@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useInView } from "framer-motion";
 import Image from "next/image";
 
 const scenes = [
@@ -29,14 +29,18 @@ const scenes = [
 
 export function CinematicBackground() {
   const [index, setIndex] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  // Only cycle photos and drift the mist while this section is on screen.
+  const inView = useInView(ref);
 
   useEffect(() => {
+    if (!inView) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % scenes.length), 5000);
     return () => clearInterval(id);
-  }, []);
+  }, [inView]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black">
+    <div ref={ref} className="absolute inset-0 overflow-hidden bg-black">
       <AnimatePresence mode="sync">
         <motion.div
           key={index}
@@ -62,20 +66,18 @@ export function CinematicBackground() {
 
       {/* drifting mist particles */}
       <div className="pointer-events-none absolute inset-0">
-        {Array.from({ length: 18 }).map((_, i) => (
+        {Array.from({ length: 8 }).map((_, i) => (
           <motion.span
             key={i}
-            className="absolute rounded-full bg-white/10 blur-xl"
+            className="absolute rounded-full"
             style={{
               width: 60 + (i % 5) * 30,
               height: 60 + (i % 5) * 30,
               left: `${(i * 37) % 100}%`,
               top: `${(i * 53) % 100}%`,
+              background: "radial-gradient(closest-side, rgba(255,255,255,0.14), transparent)",
             }}
-            animate={{
-              y: [0, -30, 0],
-              opacity: [0.15, 0.35, 0.15],
-            }}
+            animate={inView ? { y: [0, -30, 0], opacity: [0.15, 0.35, 0.15] } : undefined}
             transition={{
               duration: 8 + (i % 6),
               repeat: Infinity,

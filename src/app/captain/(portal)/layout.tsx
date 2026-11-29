@@ -17,7 +17,7 @@ export default async function CaptainPortalLayout({ children }: { children: Reac
       <header className="sticky top-0 z-40 border-b border-foreground/10 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/captain" className="flex items-center gap-2.5">
-            <Image src="/btt_logo_icon.png" alt="" width={40} height={57} className="h-8 w-auto" />
+            <Image src="/btt_logo_icon.webp" alt="" width={40} height={57} className="h-8 w-auto" />
             <span className="font-heading text-lg font-bold">Captain</span>
           </Link>
           <div className="flex items-center gap-2 text-sm">
