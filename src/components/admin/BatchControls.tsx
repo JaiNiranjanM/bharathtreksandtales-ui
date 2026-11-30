@@ -20,7 +20,7 @@ import { Section } from "./fields";
 
 const when = (ms: number) => new Date(ms).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
-/** Give or take back captain access, settle the trip, or delete it. */
+/** Give / take back captain access, settle the trip, or delete it. */
 export function BatchControls({
   batch,
   state,
