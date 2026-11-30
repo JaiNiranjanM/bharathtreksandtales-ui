@@ -150,6 +150,8 @@ export const generateRequestSchema = z.object({
   discountPrice: z.coerce.number().min(0).default(0),
   seatsLeft: z.coerce.number().int().min(0).default(20),
   departures: z.array(z.string()).default([]),
+  /** Trip types the admin picked (several allowed). Empty means "let the AI decide". */
+  categories: z.array(z.enum(categoryIds)).default([]),
   notes: z.string().default(""),
 });
 

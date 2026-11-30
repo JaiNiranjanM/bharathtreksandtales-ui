@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { useRef } from "react";
+import { AnimatePresence, motion, useInView } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { categories, type CategoryId } from "@/lib/data";
 import { useAppStore } from "@/lib/store";
@@ -11,6 +12,8 @@ export function LandingExperience() {
   const hasEnteredSite = useAppStore((s) => s.hasEnteredSite);
   const setCategory = useAppStore((s) => s.setCategory);
   const enterSite = useAppStore((s) => s.enterSite);
+  const ref = useRef<HTMLElement>(null);
+  const inView = useInView(ref, { margin: "100px 0px" });
 
   function handleSelect(id: CategoryId) {
     setCategory(id);
@@ -21,6 +24,7 @@ export function LandingExperience() {
     <AnimatePresence>
       {!hasEnteredSite && (
         <motion.section
+          ref={ref}
           exit={{ opacity: 0, scale: 1.05 }}
           transition={{ duration: 0.9, ease: "easeInOut" }}
           className="relative z-10 flex min-h-screen w-full flex-col items-center"
@@ -60,6 +64,7 @@ export function LandingExperience() {
                   category={category}
                   index={index}
                   onSelect={handleSelect}
+                  float={inView}
                 />
               ))}
             </div>
@@ -73,7 +78,7 @@ export function LandingExperience() {
             >
               Skip &amp; explore everything
               <motion.span
-                animate={{ y: [0, 5, 0] }}
+                animate={inView ? { y: [0, 5, 0] } : undefined}
                 transition={{ duration: 1.6, repeat: Infinity }}
               >
                 <ChevronDown size={16} />

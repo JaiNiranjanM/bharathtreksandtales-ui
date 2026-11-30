@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Heart, Search } from "lucide-react";
+import { Menu, X, Heart, Search, User } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useAppStore } from "@/lib/store";
@@ -24,6 +24,14 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const wishlist = useAppStore((s) => s.wishlist);
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/customer/session")
+      .then((r) => r.json())
+      .then((d: { customer: unknown }) => setSignedIn(Boolean(d.customer)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -41,9 +49,9 @@ export function Header() {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6">
         <Link href="/" className="flex items-center gap-2.5">
-          <Image src="/btt_logo_icon.png" alt="" width={40} height={57} className="h-9 w-auto" priority />
+          <Image src="/btt_logo_icon.webp" alt="" width={40} height={57} className="h-9 w-auto" priority />
           <Image
-            src="/btt_label_trimmed.png"
+            src="/btt_label_trimmed.webp"
             alt="Bharath Treks & Tales"
             width={597}
             height={146}
@@ -85,7 +93,11 @@ export function Header() {
           </Link>
           <ThemeToggle />
           <Button size="sm" variant="saffron" className="hidden md:inline-flex" asChild>
-            <Link href="/login">Login</Link>
+            {signedIn ? (
+                <Link href="/account"><User size={14} /> My account</Link>
+              ) : (
+                <Link href="/login">Login</Link>
+              )}
           </Button>
           <button
             className="ml-1 flex h-9 w-9 items-center justify-center rounded-full hover:bg-foreground/10 lg:hidden cursor-pointer"
@@ -117,7 +129,11 @@ export function Header() {
                 </Link>
               ))}
               <Button size="sm" variant="saffron" className="mt-2" asChild>
+                {signedIn ? (
+                <Link href="/account"><User size={14} /> My account</Link>
+              ) : (
                 <Link href="/login">Login</Link>
+              )}
               </Button>
             </nav>
           </motion.div>

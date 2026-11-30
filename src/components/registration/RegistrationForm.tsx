@@ -44,6 +44,7 @@ export function RegistrationForm({
   withContact,
   successText,
   maxPeople = MAX_PEOPLE_PER_SUBMISSION,
+  defaultContact,
 }: {
   endpoint: string;
   /** Fields the server needs besides the form, e.g. the trip and date for a booking. */
@@ -55,9 +56,11 @@ export function RegistrationForm({
   successText: string;
   /** Most people this submission may include (for example the seats left on the date). */
   maxPeople?: number;
+  /** Pre-filled for a signed-in customer. */
+  defaultContact?: { name: string; phone: string; email: string };
 }) {
   const limit = Math.max(1, Math.min(maxPeople, MAX_PEOPLE_PER_SUBMISSION));
-  const [contact, setContact] = useState({ name: "", phone: "", email: "" });
+  const [contact, setContact] = useState(defaultContact ?? { name: "", phone: "", email: "" });
   const [people, setPeople] = useState<Person[]>(() =>
     Array.from({ length: Math.min(Math.max(initialPeople, 1), limit) }, () => ({ ...EMPTY_PERSON }))
   );

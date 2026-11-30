@@ -66,7 +66,7 @@ export default function CaptainLoginPage() {
     <main className="flex min-h-screen flex-1 items-center justify-center bg-surface-muted px-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm rounded-2xl border border-foreground/10 bg-surface p-8 shadow-xl">
         <div className="flex flex-col items-center text-center">
-          <Image src="/btt_logo_icon.png" alt="" width={40} height={57} className="h-12 w-auto" />
+          <Image src="/btt_logo_icon.webp" alt="" width={40} height={57} className="h-12 w-auto" />
           <h1 className="mt-4 font-heading text-2xl font-bold">Captain Login</h1>
           <p className="mt-1 text-sm opacity-60">Bharath Treks &amp; Tales trip captains</p>
         </div>

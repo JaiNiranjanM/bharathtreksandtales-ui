@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { getCustomerSession } from "@/lib/customer/auth";
 import { RegistrationForm } from "@/components/registration/RegistrationForm";
 import { Button } from "@/components/ui/button";
 import { whatsappLink } from "@/lib/contact";
@@ -27,6 +28,7 @@ export default async function BookPage({
   searchParams: Promise<{ date?: string; seats?: string }>;
 }) {
   const { slug } = await params;
+  const me = await getCustomerSession();
   const { date = "", seats: seatsParam } = await searchParams;
   const pkg = await getPackageBySlug(slug);
   if (!pkg) notFound();
@@ -122,6 +124,7 @@ export default async function BookPage({
                   initialPeople={seats}
                   maxPeople={left ?? 8}
                   withContact
+                  defaultContact={me ? { name: me.name, phone: me.phone.replace(/^\+91/, ""), email: "" } : undefined}
                   successText="Thank you! BTT will contact you shortly to confirm your seats and share payment details. No payment has been taken yet."
                 />
               </div>

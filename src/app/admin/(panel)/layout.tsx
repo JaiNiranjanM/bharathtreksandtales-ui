@@ -18,7 +18,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
       <header className="sticky top-0 z-40 border-b border-foreground/10 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <Image src="/btt_logo_icon.png" alt="" width={40} height={57} className="h-8 w-auto" />
+            <Image src="/btt_logo_icon.webp" alt="" width={40} height={57} className="h-8 w-auto" />
             <span className="font-heading text-lg font-bold">Trip Manager</span>
           </Link>
           <nav className="flex items-center gap-1 text-sm sm:gap-2">

@@ -233,3 +233,10 @@ body {
     animation: none;
   }
 }
+
+/* Pause the sun, cloud and star loops when the hero is scrolled out of view. */
+.hero-paused *,
+.hero-paused *::before,
+.hero-paused *::after {
+  animation-play-state: paused !important;
+}

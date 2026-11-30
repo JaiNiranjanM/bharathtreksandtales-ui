@@ -10,10 +10,13 @@ export function CategoryCard({
   category,
   index,
   onSelect,
+  float = true,
 }: {
   category: Category;
   index: number;
   onSelect: (id: Category["id"]) => void;
+  /** Idle bobbing only runs while the cards are on screen. */
+  float?: boolean;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [hovered, setHovered] = useState(false);
@@ -55,7 +58,7 @@ export function CategoryCard({
       {/* floating idle animation */}
       <motion.div
         className="absolute inset-0"
-        animate={{ y: [0, -6, 0] }}
+        animate={float ? { y: [0, -6, 0] } : undefined}
         transition={{ duration: 3.5 + (index % 3), repeat: Infinity, ease: "easeInOut", delay: index * 0.2 }}
       >
         <Image

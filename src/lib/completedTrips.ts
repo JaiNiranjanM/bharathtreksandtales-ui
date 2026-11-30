@@ -1,6 +1,7 @@
 import { joinSentences, type CategoryId, type Difficulty, type TripDay } from "./data";
 import { trips2025 } from "./pastTrips/trips2025";
 import { trips2026 } from "./pastTrips/trips2026";
+import { tripsBefore2024 } from "./pastTrips/tripsBefore2024";
 import { photoCredits } from "./pastTrips/photoCredits";
 
 export interface ItineraryDay {
@@ -24,6 +25,10 @@ export interface PhotoCredit {
 export interface CompletedTrip {
   id: string;
   slug: string;
+  /** Trips that share a series key are the same trip run more than once (batches, repeat departures). */
+  series?: string;
+  /** Set when the trip was run more often than the reports listed here (e.g. earlier years). */
+  timesRun?: number;
   title: string;
   organizer: string;
   category: CategoryId[];
@@ -67,7 +72,7 @@ const earlierTrips: CompletedTrip[] = [
     id: "ct1",
     slug: "saduragiri-trekking-2025",
     title: "Saduragiri Trekking 2025",
-    organizer: "DTT | MWC Voyagers",
+    organizer: "Bharath Treks & Tales",
     category: ["trekking", "spiritual", "weekend", "group"],
     state: "Tamil Nadu",
     location: "Saduragiri Hills, Srivilliputtur",
@@ -204,14 +209,66 @@ function withPhotos(trip: CompletedTrip): CompletedTrip {
   };
 }
 
-export const completedTrips: CompletedTrip[] = [...earlierTrips, ...trips2025, ...trips2026].map(withPhotos);
+export const completedTrips: CompletedTrip[] = [...earlierTrips, ...tripsBefore2024, ...trips2025, ...trips2026].map(withPhotos);
+
+const yearOf = (t: CompletedTrip) => t.startDate.slice(0, 4);
+
+/** The runs of one trip within the same year (e.g. two batches on back-to-back days), oldest first. */
+export function getBatches(trip: CompletedTrip) {
+  if (!trip.series) return [trip];
+  return completedTrips
+    .filter((t) => t.series === trip.series && yearOf(t) === yearOf(trip))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
+const union = (lists: string[][]) => Array.from(new Set(lists.flat()));
+
+/** "15 August 2026" + "16 August 2026" -> "15 & 16 August 2026" */
+function joinDateLabels(labels: string[]) {
+  const parts = labels.map((l) => {
+    const i = l.indexOf(" ");
+    return [l.slice(0, i), l.slice(i + 1)] as const;
+  });
+  if (parts.every(([, rest]) => rest === parts[0][1])) return `${parts.map(([d]) => d).join(" & ")} ${parts[0][1]}`;
+  return labels.join(" & ");
+}
+
+/** One entry for a trip that ran in several batches the same year; the earliest batch leads. */
+function mergeBatches(batches: CompletedTrip[]): CompletedTrip {
+  const [first] = batches;
+  if (batches.length === 1) return first;
+  return {
+    ...first,
+    datesLabel: joinDateLabels(batches.map((b) => b.datesLabel)),
+    groupsFrom: union(batches.map((b) => b.groupsFrom)),
+    temples: union(batches.map((b) => b.temples)),
+    highlights: union(batches.map((b) => b.highlights)),
+  };
+}
 
 export function getCompletedTripBySlug(slug: string) {
-  return completedTrips.find((t) => t.slug === slug);
+  const trip = completedTrips.find((t) => t.slug === slug);
+  return trip && mergeBatches(getBatches(trip));
 }
 
+/** Newest first, with same-year batches of one trip shown as a single trip. */
 export function getSortedCompletedTrips() {
-  return [...completedTrips].sort(
-    (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-  );
+  const seen = new Set<string>();
+  const listed: CompletedTrip[] = [];
+  for (const t of completedTrips) {
+    const key = t.series ? `${t.series}|${yearOf(t)}` : t.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    listed.push(mergeBatches(getBatches(t)));
+  }
+  return listed.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
 }
+
+/** How many times this trip has been run, and the reports of the runs we have (oldest first). */
+export function getTripRuns(trip: CompletedTrip) {
+  const runs = trip.series ? completedTrips.filter((t) => t.series === trip.series) : [trip];
+  runs.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const count = Math.max(trip.timesRun ?? 0, ...runs.map((t) => t.timesRun ?? 0), runs.length);
+  return { count, runs };
+}
+

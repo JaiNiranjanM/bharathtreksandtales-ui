@@ -23,7 +23,7 @@ export function tripDocToPackage(doc: TripDoc): TravelPackage {
     category: doc.category ?? [],
     state: doc.state ?? "",
     location: doc.location ?? "",
-    image: doc.image || "/night_mountain_2.png",
+    image: doc.image || "/night_mountain_2_trimmed.webp",
     gallery: doc.gallery ?? [],
     difficulty: doc.difficulty ?? "Moderate",
     duration: doc.duration ?? "",

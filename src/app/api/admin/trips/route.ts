@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { generateTripFromItinerary } from "@/lib/ai/generateTrip";
-import { flattenItineraryDays } from "@/lib/data";
+import { categories, flattenItineraryDays } from "@/lib/data";
 import { generateRequestSchema, slugify } from "@/lib/trip-schema";
 import { tripsCollection, uniqueSlug, type TripDoc } from "@/lib/trips";
 
@@ -56,12 +56,20 @@ export async function POST(request: Request) {
   };
   await ref.set(draft);
 
+  // Tell the AI what kind of trip the organiser chose, so the writing matches (e.g. trekking + spiritual + family).
+  const chosen = input.categories.map((id) => categories.find((c) => c.id === id)?.label ?? id);
+  const aiNotes = chosen.length
+    ? `The organiser says this is a ${chosen.join(" + ")} trip. Reflect all of these in the overview, highlights and tone.${input.notes ? `
+
+${input.notes}` : ""}`
+    : input.notes;
+
   after(async () => {
     try {
       const ai = await generateTripFromItinerary({
         files: input.files,
         pastedText: input.pastedText,
-        notes: input.notes,
+        notes: aiNotes,
         research: input.research,
       });
       const { priceFromItinerary, departureDatesFromItinerary, ...content } = ai;
@@ -69,6 +77,8 @@ export async function POST(request: Request) {
       const itineraryDays = content.itineraryDays.map((d) => ({ ...d, schedule: [] }));
       await ref.update({
         ...content,
+        // The types the admin picked win over the AI's guess.
+        category: input.categories.length ? input.categories : content.category,
         itineraryDays,
         itinerary: flattenItineraryDays(itineraryDays),
         slug: await uniqueSlug(slugify(ai.title), input.id),

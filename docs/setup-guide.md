@@ -171,3 +171,15 @@ Trip photos that were uploaded to Firebase Storage before this change keep worki
 - Vercel function limits: https://vercel.com/changelog/higher-defaults-and-limits-for-vercel-functions-running-fluid-compute
 - Netlify background functions: https://docs.netlify.com/functions/background-functions/
 - Cloudflare R2 tokens and CORS: https://developers.cloudflare.com/r2/api/s3/tokens/ and https://developers.cloudflare.com/r2/buckets/cors/
+
+## Customer login (mobile OTP)
+
+Customers sign in at `/login` with their mobile number and a 6-digit SMS code (Firebase phone authentication).
+
+1. Firebase console, Authentication, Sign-in method: switch on **Phone**.
+2. Authentication, Settings, **SMS region policy**: allow **India (IN)** only. Without this, OTPs are refused.
+3. Authentication, Settings, **Authorized domains**: add `bharathtreksandtales.com` and `www.bharathtreksandtales.com` (localhost is there already).
+4. While testing, add **Phone numbers for testing** (Sign-in method, Phone) so you can sign in without a real SMS, for example `+91 8807750608` with code `123456`.
+5. Real SMS beyond the free daily allowance needs the Blaze plan (already on).
+
+Customers get a session cookie (`btt_customer_session`, 14 days). The `/account` page shows their name, number and the bookings they made while signed in. Booking forms pre-fill their number. Booking without signing in still works.

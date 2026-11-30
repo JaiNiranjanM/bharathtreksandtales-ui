@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, Calendar, Users, Wallet, CheckCircle2 } from "lucide-react";
+import { MapPin, Calendar, Users, Wallet, CheckCircle2, Flag } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,10 @@ import {
   isHotlinkedPhoto,
   getSortedCompletedTrips,
   getTripDays,
+  getBatches,
+  getTripRuns,
 } from "@/lib/completedTrips";
+import { TrailLog } from "@/components/past-trips/TrailFlags";
 
 export function generateStaticParams() {
   return completedTrips.map((t) => ({ slug: t.slug }));
@@ -29,7 +32,11 @@ export default async function PastTripDetailPage({
   const { slug } = await params;
   const trip = getCompletedTripBySlug(slug);
   if (!trip) notFound();
+  // A later batch of the same trip has no page of its own; send it to the combined page.
+  if (trip.slug !== slug) redirect(`/past-trips/${trip.slug}`);
+  const batches = getBatches(trip);
 
+  const runs = getTripRuns(trip);
   const related = getSortedCompletedTrips()
     .filter((t) => t.id !== trip.id)
     .slice(0, 3);
@@ -92,6 +99,8 @@ export default async function PastTripDetailPage({
             <Fact icon={CheckCircle2} label="Organizer" value={trip.organizer} />
           </section>
 
+          <TrailLog count={runs.count} dates={runs.runs.map((r) => r.datesLabel)} />
+
           <section>
             <h2 className="font-heading text-2xl font-bold">Trip Highlights</h2>
             <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -115,7 +124,18 @@ export default async function PastTripDetailPage({
 
           <section>
             <h2 className="font-heading text-2xl font-bold">How the Trip Went</h2>
-            <ItineraryAccordion days={getTripDays(trip)} />
+            {batches.length > 1 ? (
+              batches.map((b, i) => (
+                <div key={b.id} className="mt-6">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-saffron">
+                    <Flag size={14} /> Run {i + 1} · {b.datesLabel}
+                  </h3>
+                  <ItineraryAccordion days={getTripDays(b)} />
+                </div>
+              ))
+            ) : (
+              <ItineraryAccordion days={getTripDays(trip)} />
+            )}
           </section>
 
           {trip.photoCredits && trip.photoCredits.length > 0 && (
