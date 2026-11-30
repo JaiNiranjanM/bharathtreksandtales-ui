@@ -3,3 +3,6 @@
 [build.environment]
   NODE_VERSION = "22"
   AWS_LAMBDA_JS_RUNTIME = "nodejs22.x"
+  # The Firebase web API key (starts with "AIza") is public by design: it is built into every page
+  # so the browser can sign in. Netlify's secrets scan mistakes it for a private key and fails the build.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_FIREBASE_API_KEY"
