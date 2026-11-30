@@ -3,6 +3,8 @@ import { fail, siteOrigin, zodMessage } from "@/lib/captain/http";
 import { clientIp, rateLimited } from "@/lib/captain/rateLimit";
 import { RegistrationError, batchForBooking, registerTravellers } from "@/lib/captain/registration";
 import { bookSubmitSchema } from "@/lib/captain/schemas";
+import { getCustomerSession } from "@/lib/customer/auth";
+import { addCustomerBooking } from "@/lib/customer/store";
 import { isFirebaseConfigured } from "@/lib/firebase/admin";
 import { notifyRegistration } from "@/lib/notify";
 import { getTrip } from "@/lib/trips";
@@ -37,6 +39,22 @@ export async function POST(request: Request) {
     if (batch.settledAt) return fail("Booking for this date has closed. Please contact BTT.", 409);
     const result = await registerTravellers(batch.id, { source: "website", contact, travellers });
     if (result.added > 0) {
+      // A signed-in customer also gets the booking on their account page. Never let this hold up the booking.
+      try {
+        const me = await getCustomerSession();
+        if (me) {
+          await addCustomerBooking(me.uid, {
+            ref: result.ref,
+            tripId: trip.id,
+            tripTitle: batch.tripTitle,
+            date: batch.startDate,
+            travellers: result.added,
+            createdAt: Date.now(),
+          });
+        }
+      } catch (err) {
+        console.error("Could not save booking to customer account", err);
+      }
       // Tell BTT after the visitor has their answer, so a slow email or WhatsApp never holds them up.
       const adminUrl = `${siteOrigin(request)}/admin/batches/${batch.id}`;
       after(() =>
