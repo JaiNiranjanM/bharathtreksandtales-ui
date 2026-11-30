@@ -1,6 +1,7 @@
 import { joinSentences, type CategoryId, type Difficulty, type TripDay } from "./data";
 import { trips2025 } from "./pastTrips/trips2025";
 import { trips2026 } from "./pastTrips/trips2026";
+import { tripsBefore2024 } from "./pastTrips/tripsBefore2024";
 import { photoCredits } from "./pastTrips/photoCredits";
 
 export interface ItineraryDay {
@@ -71,7 +72,7 @@ const earlierTrips: CompletedTrip[] = [
     id: "ct1",
     slug: "saduragiri-trekking-2025",
     title: "Saduragiri Trekking 2025",
-    organizer: "DTT | MWC Voyagers",
+    organizer: "Bharath Treks & Tales",
     category: ["trekking", "spiritual", "weekend", "group"],
     state: "Tamil Nadu",
     location: "Saduragiri Hills, Srivilliputtur",
@@ -208,7 +209,7 @@ function withPhotos(trip: CompletedTrip): CompletedTrip {
   };
 }
 
-export const completedTrips: CompletedTrip[] = [...earlierTrips, ...trips2025, ...trips2026].map(withPhotos);
+export const completedTrips: CompletedTrip[] = [...earlierTrips, ...tripsBefore2024, ...trips2025, ...trips2026].map(withPhotos);
 
 const yearOf = (t: CompletedTrip) => t.startDate.slice(0, 4);
 
