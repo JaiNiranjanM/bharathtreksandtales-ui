@@ -1,0 +1,5 @@
+# firebase-admin pulls in jose 6, which is ESM-only. That needs Node 22.12 or newer to be loaded
+# from the server functions, so pin Node 22 for both the build and the functions.
+[build.environment]
+  NODE_VERSION = "22"
+  AWS_LAMBDA_JS_RUNTIME = "nodejs22.x"
