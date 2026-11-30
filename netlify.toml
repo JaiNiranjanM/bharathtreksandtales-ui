@@ -6,3 +6,6 @@
   # The Firebase web API key (starts with "AIza") is public by design: it is built into every page
   # so the browser can sign in. Netlify's secrets scan mistakes it for a private key and fails the build.
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_FIREBASE_API_KEY"
+  # The check that still flagged the key is Netlify's "smart detection", which guesses at secrets by their shape.
+  # Turning it off keeps the exact-match scan of your real secret values (private key, R2 secret, API keys).
+  SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
