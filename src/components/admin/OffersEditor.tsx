@@ -10,7 +10,7 @@ type Offers = Pick<TripInput, "earlyBird" | "groupDiscounts" | "addOns" | "advan
 const addButton =
   "inline-flex items-center gap-1 rounded-lg border border-dashed border-foreground/25 px-3 py-1.5 text-xs font-medium hover:bg-foreground/5 cursor-pointer";
 
-/** Early-bird price, group discounts, add-ons and the advance, set by the admin while posting a trip. */
+/** Early-bird price, group discounts, add-ons and the advance, set by the admin while posting a trip and others. */
 export function OffersEditor({ value, onChange }: { value: Offers; onChange: (patch: Partial<Offers>) => void }) {
   const groups = value.groupDiscounts ?? [];
   const addOns = value.addOns ?? [];
