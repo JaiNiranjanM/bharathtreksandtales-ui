@@ -32,12 +32,16 @@ export function NewTripForm() {
 
   function addFiles(list: FileList | null, setter: React.Dispatch<React.SetStateAction<File[]>>) {
     if (!list) return;
-    const tooBig = Array.from(list).find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
+    // Copy the files out now: the browser empties a picked FileList as soon as the input is reset, and React runs
+    // the setter below a moment later. Dragged files were never affected, which is why only the picker looked broken.
+    const picked = Array.from(list);
+    const tooBig = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
     if (tooBig) {
       setError(`"${tooBig.name}" is larger than ${MAX_FILE_MB} MB.`);
       return;
     }
-    setter((prev) => [...prev, ...Array.from(list)]);
+    setError("");
+    setter((prev) => [...prev, ...picked]);
   }
 
   async function onSubmit(e: React.FormEvent) {
