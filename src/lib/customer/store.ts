@@ -14,6 +14,18 @@ export interface CustomerBooking {
   date: string;
   travellers: number;
   createdAt: number;
+  /** Set when the booking has an online payment: the Cashfree order, the amount in rupees and whether it is paid. */
+  orderId?: string;
+  amount?: number;
+  paid?: boolean;
+  paidAt?: number;
+  /** With an advance: `amount` is the advance, `total` is the whole booking and `balance` is what is still to pay. */
+  total?: number;
+  advancePaid?: boolean;
+  /** BTT cancelled this booking before it was paid. */
+  cancelled?: boolean;
+  balance?: number;
+  balanceDueDate?: string;
 }
 
 const customers = () => adminDb().collection("customers");

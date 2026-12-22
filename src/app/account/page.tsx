@@ -4,8 +4,11 @@ import { CalendarDays, Phone, Users } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { AccountClient } from "@/components/customer/AccountClient";
+import { BalancePanel } from "@/components/payments/BalancePanel";
+import { PaymentPanel } from "@/components/payments/PaymentPanel";
 import { requireCustomerPage } from "@/lib/customer/auth";
 import { listCustomerBookings } from "@/lib/customer/store";
+import { formatINR } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "My account | Bharath Treks & Tales" };
 
@@ -55,7 +58,31 @@ export default async function AccountPage() {
                         <Users size={12} /> {b.travellers} {b.travellers === 1 ? "traveller" : "travellers"}
                       </span>
                       <span>Ref {b.ref}</span>
+                      {b.cancelled && <span className="font-semibold text-saffron">Cancelled</span>}
+                      {b.amount != null && !b.cancelled && (
+                        <span className={b.paid || b.advancePaid ? "font-semibold text-forest-light" : "font-semibold text-saffron"}>
+                          {b.paid
+                            ? `Paid ${formatINR(b.total ?? b.amount)}`
+                            : b.advancePaid
+                              ? `Advance paid ${formatINR(b.amount)}`
+                              : `${b.balance ? "Advance" : "Payment"} pending ${formatINR(b.amount)}`}
+                        </span>
+                      )}
                     </p>
+                    {b.advancePaid && !b.paid && !b.cancelled && b.balance ? (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-sm">
+                          Balance <span className="font-semibold">{formatINR(b.balance)}</span>
+                          {b.balanceDueDate ? ` is due by ${prettyDate(b.balanceDueDate)}.` : " is still to pay."} Your seats are confirmed.
+                        </p>
+                        <BalancePanel bookingRef={b.ref} balance={b.balance} />
+                      </div>
+                    ) : null}
+                    {b.orderId && b.amount != null && !b.paid && !b.advancePaid && !b.cancelled && (
+                      <div className="mt-3">
+                        <PaymentPanel orderId={b.orderId} amount={b.amount} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

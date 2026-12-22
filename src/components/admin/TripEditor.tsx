@@ -27,6 +27,8 @@ import { difficultyLevels, slugify, type TripInput } from "@/lib/trip-schema";
 import { tripDocToPackage, type TripDoc } from "@/lib/trip-doc";
 import { uploadPhoto } from "@/lib/firebase/upload";
 import { cn } from "@/lib/utils";
+import { DEFAULT_BALANCE_DUE_DAYS } from "@/lib/pricing";
+import { OffersEditor } from "./OffersEditor";
 import { StatusBadge } from "./StatusBadge";
 import {
   DateListEditor,
@@ -75,6 +77,11 @@ function toForm(doc: TripDoc): TripInput {
     safetyNotes: doc.safetyNotes ?? [],
     departures: doc.departures ?? [],
     sources: doc.sources ?? [],
+    earlyBird: doc.earlyBird ?? null,
+    groupDiscounts: doc.groupDiscounts ?? [],
+    addOns: doc.addOns ?? [],
+    advancePercent: doc.advancePercent ?? 0,
+    balanceDueDays: doc.balanceDueDays ?? DEFAULT_BALANCE_DUE_DAYS,
   };
 }
 
@@ -516,6 +523,14 @@ function Editor({ trip, onSaved }: { trip: TripDoc; onSaved: (t: TripDoc) => voi
               <DateListEditor value={form.departures} onChange={(v) => set("departures", v)} />
             </Field>
           </Section>
+
+          <OffersEditor
+            value={form}
+            onChange={(patch) => {
+              setForm((f) => ({ ...f, ...patch }));
+              setDirty(true);
+            }}
+          />
 
           <Section title="Logistics">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

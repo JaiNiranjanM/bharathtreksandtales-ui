@@ -59,6 +59,18 @@ export function TravellersAdmin({ batchId, travellers }: { batchId: string; trav
   }
 
   async function remove(t: TravellerDoc) {
+    if (t.paid || t.advancePaid) {
+      alert(`${t.name} has paid for this trip. Money has to be refunded in Cashfree first, so they can't be removed here.`);
+      return;
+    }
+    // A website booking is cancelled as a whole: everyone in it shares one payment, which is closed so it can't be paid later.
+    const group = t.submissionId ? travellers.filter((x) => x.submissionId === t.submissionId).length : 1;
+    if (t.submissionId) {
+      if (confirm(`Cancel this unpaid booking (${group} ${group === 1 ? "person" : "people"}, ref ${t.submissionId.slice(0, 6).toUpperCase()})? The seats are freed and the payment link stops working.`)) {
+        await run({ action: "cancel", id: t.id });
+      }
+      return;
+    }
     if (confirm(`Remove ${t.name} from this trip?`)) await run({ action: "delete", id: t.id });
   }
 
@@ -240,6 +252,18 @@ export function TravellersAdmin({ batchId, travellers }: { batchId: string; trav
                       >
                         {t.status === "pending" ? "Pending" : "Confirmed"}
                       </span>
+                      {t.paid && <span className="rounded-full bg-forest-light/15 px-2 py-0.5 font-semibold text-forest-light">Paid online</span>}
+                      {!t.paid && t.advancePaid && (
+                        <span className="rounded-full bg-saffron/15 px-2 py-0.5 font-semibold text-saffron">
+                          Advance paid · balance ₹{t.balanceDue ?? 0}
+                          {t.balanceDueDate ? ` due ${t.balanceDueDate}` : ""}
+                        </span>
+                      )}
+                      {t.addOns?.map((a) => (
+                        <span key={a} className="rounded-full bg-royal/10 px-2 py-0.5 font-semibold text-royal-light">
+                          {a}
+                        </span>
+                      ))}
                       <span className="opacity-60">
                         {SOURCE_LABEL[t.source]}
                         {t.submissionId && ` · ref ${t.submissionId.slice(0, 6).toUpperCase()}`}

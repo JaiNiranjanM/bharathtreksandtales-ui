@@ -1,4 +1,5 @@
 import { flattenItineraryDays, type TravelPackage } from "./data";
+import type { PricingRules } from "./pricing";
 import type { TripInput, TripStatus, UploadedFileRef } from "./trip-schema";
 
 /** A trip document as stored in Firestore. Content fields may be partial while generating. */
@@ -56,5 +57,17 @@ export function tripDocToPackage(doc: TripDoc): TravelPackage {
     safetyNotes: doc.safetyNotes,
     departures: doc.departures,
     sources: doc.sources,
+    pricing: pricingOf(doc),
+  };
+}
+
+/** The offers and payment terms saved on a trip. */
+export function pricingOf(doc: Partial<TripInput>): PricingRules {
+  return {
+    earlyBird: doc.earlyBird ?? null,
+    groupDiscounts: doc.groupDiscounts ?? [],
+    addOns: doc.addOns ?? [],
+    advancePercent: doc.advancePercent ?? 0,
+    balanceDueDays: doc.balanceDueDays,
   };
 }

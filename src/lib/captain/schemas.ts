@@ -106,4 +106,8 @@ export const bookSubmitSchema = z.object({
   tripId: s.min(1).max(60),
   date: ymd,
   contact: contactSchema,
+  /** A coupon code from BTT; checked and used up on the server. */
+  coupon: s.max(30).optional(),
+  /** Ids of the trip's add-ons the customer ticked. Unknown ids are ignored; prices come from the trip. */
+  addOns: z.array(s.max(40)).max(10).default([]),
 });

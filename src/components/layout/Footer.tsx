@@ -100,11 +100,14 @@ export function Footer() {
                 </span>
               </li>
               <li className="flex flex-col gap-1.5">
-                <a href="tel:+919944048889" className="flex items-center gap-2 transition-opacity hover:opacity-100">
-                  <Phone size={15} className="shrink-0" /> +91 99440 48889
+                <a href="tel:+918148703335" className="flex items-center gap-2 transition-opacity hover:opacity-100">
+                  <Phone size={15} className="shrink-0" /> +91 81487 03335
                 </a>
                 <a href="tel:+918807750608" className="flex items-center gap-2 transition-opacity hover:opacity-100">
                   <Phone size={15} className="shrink-0" /> +91 88077 50608
+                </a>
+                <a href="tel:+919500024661" className="flex items-center gap-2 transition-opacity hover:opacity-100">
+                  <Phone size={15} className="shrink-0" /> +91 95000 24661
                 </a>
               </li>
               <li className="flex flex-col gap-1.5">
