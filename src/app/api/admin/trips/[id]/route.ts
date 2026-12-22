@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { deletePrefix } from "@/lib/storage/r2";
 import { flattenItineraryDays } from "@/lib/data";
-import { tripInputSchema } from "@/lib/trip-schema";
+import { MIN_TRIP_PHOTOS, tripInputSchema } from "@/lib/trip-schema";
 import { getTrip, isSlugTaken, tripsCollection, TRIPS_TAG } from "@/lib/trips";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -47,6 +47,13 @@ export async function PUT(request: Request, { params }: Ctx) {
     );
   }
   const { trip, status } = parsed.data;
+  const photoCount = [trip.image, ...trip.gallery].filter(Boolean).length;
+  if (status === "published" && photoCount < MIN_TRIP_PHOTOS) {
+    return NextResponse.json(
+      { error: `Add at least ${MIN_TRIP_PHOTOS} photos before publishing (this trip has ${photoCount}).` },
+      { status: 400 }
+    );
+  }
   if (await isSlugTaken(trip.slug, id)) {
     return NextResponse.json({ error: `The URL "${trip.slug}" is already used by another trip.` }, { status: 409 });
   }

@@ -104,3 +104,19 @@ export async function notifyRegistration(
   ]);
   return { email, whatsapp };
 }
+
+/** Tells the admin something short by email and/or WhatsApp (for example a new private-trip enquiry). Never throws. */
+export async function notifyAdmin(
+  subject: string,
+  text: string,
+  opts: { env?: Env; fetchImpl?: typeof fetch } = {}
+): Promise<{ email: ChannelResult; whatsapp: ChannelResult }> {
+  const env = opts.env ?? process.env;
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const oneLine = text.replace(/\s+/g, " ").trim();
+  const [email, whatsapp] = await Promise.all([
+    sendEmail(oneLine, subject, env, fetchImpl),
+    sendWhatsApp(oneLine, env, fetchImpl),
+  ]);
+  return { email, whatsapp };
+}

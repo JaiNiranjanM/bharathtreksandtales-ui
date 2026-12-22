@@ -49,7 +49,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
         })
       );
     }
-    return NextResponse.json(result);
+    const { submissionId: _ignored, ...publicResult } = result;
+    void _ignored;
+    return NextResponse.json(publicResult);
   } catch (err) {
     if (err instanceof RegistrationError) return fail(err.message, 409);
     console.error("Registration failed", err);

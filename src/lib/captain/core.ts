@@ -91,6 +91,15 @@ export interface TravellerDoc {
   contactEmail: string;
   /** Travellers submitted together share this id; the first 6 characters are the booking reference. */
   submissionId: string;
+  /** Set once the booking has been paid online. */
+  paid?: boolean;
+  paidAt?: number;
+  /** Set when only the advance is paid; the balance is due by `balanceDueDate`. */
+  advancePaid?: boolean;
+  balanceDue?: number;
+  balanceDueDate?: string;
+  /** Add-ons the booking includes (names). */
+  addOns?: string[];
   name: string;
   phone: string;
   age: number | null;

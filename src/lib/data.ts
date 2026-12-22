@@ -1,3 +1,5 @@
+import type { PricingRules } from "./pricing";
+
 export type CategoryId =
   | "trekking"
   | "spiritual"
@@ -163,6 +165,8 @@ export interface TravelPackage {
   /** ISO dates (YYYY-MM-DD) of fixed departures. Falls back to `upcomingDates` when empty. */
   departures?: string[];
   sources?: { title: string; url: string }[];
+  /** Offers, add-ons and advance terms set by the admin. */
+  pricing?: PricingRules;
 }
 
 export const packages: TravelPackage[] = [

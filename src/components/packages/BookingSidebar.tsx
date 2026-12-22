@@ -5,7 +5,9 @@ import { motion } from "framer-motion";
 import { FileDown, Minus, Phone, Plus, ShieldCheck, Tag } from "lucide-react";
 import Link from "next/link";
 import { getDepartureOptions, type TravelPackage } from "@/lib/data";
-import { formatINR, cn } from "@/lib/utils";
+import { formatINR, GST_RATE, cn } from "@/lib/utils";
+import { couponLabel, prettyCode, type CouponKind } from "@/lib/coupons";
+import { priceBooking } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { WhatsAppIcon } from "@/components/icons/SocialIcons";
 import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_E164, whatsappLink } from "@/lib/contact";
@@ -27,8 +29,33 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pkg.id]);
+  const [addOnIds, setAddOnIds] = useState<string[]>([]);
   const [coupon, setCoupon] = useState("");
-  const [applied, setApplied] = useState(false);
+  const [couponInfo, setCouponInfo] = useState<{ code: string; kind: CouponKind; value: number } | null>(null);
+  const [couponMsg, setCouponMsg] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  // Coupons are made by BTT for one person and checked on the server; nothing here decides a discount.
+  async function applyCoupon() {
+    setCouponMsg("");
+    setCouponInfo(null);
+    if (!coupon.trim()) return;
+    setChecking(true);
+    try {
+      const res = await fetch("/api/coupons/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: coupon }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) setCouponMsg(data.error ?? "That coupon could not be used.");
+      else setCouponInfo({ code: data.code, kind: data.kind, value: data.value });
+    } catch {
+      setCouponMsg("Could not check the coupon. Please try again.");
+    } finally {
+      setChecking(false);
+    }
+  }
 
   // Trips with real departure dates take bookings online; the older sample trips send an enquiry instead.
   const selectedIso = options.find((o) => o.label === selectedDate)?.iso ?? null;
@@ -36,10 +63,19 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
   const leftOn = (iso: string | null) => (iso && iso in seatsMap ? seatsMap[iso] : pkg.seatsLeft);
   const left = leftOn(selectedIso);
   const maxSeats = Math.max(1, Math.min(left ?? 8, 8));
-  const total = pkg.discountPrice * seats;
+  const rules = pkg.pricing;
+  const priced = Boolean(selectedIso);
+  const price = priceBooking({
+    rate: pkg.discountPrice,
+    seats,
+    date: selectedIso ?? "9999-12-31",
+    rules,
+    addOnIds,
+    coupon: couponInfo ? { kind: couponInfo.kind, value: couponInfo.value } : null,
+  });
   const discount = (pkg.price - pkg.discountPrice) * seats;
-  const couponDiscount = applied ? Math.round(total * 0.05) : 0;
-  const finalTotal = total - couponDiscount;
+  const offers = rules?.addOns ?? [];
+  const tiers = [...(rules?.groupDiscounts ?? [])].sort((a, b) => a.minSeats - b.minSeats);
 
   return (
     <motion.div
@@ -126,6 +162,41 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
         </div>
       </div>
 
+      {(tiers.length > 0 || (rules?.earlyBird && priced && price.earlyBirdPercent > 0)) && (
+        <div className="mt-4 space-y-1 rounded-lg bg-forest-light/10 p-2.5 text-xs text-forest-light">
+          {rules?.earlyBird && priced && price.earlyBirdPercent > 0 && (
+            <p>Early-bird: {rules.earlyBird.percent}% off if you book by {rules.earlyBird.until}.</p>
+          )}
+          {tiers.map((t) => (
+            <p key={t.minSeats}>
+              Groups of {t.minSeats}+ get {t.percent}% off.
+            </p>
+          ))}
+        </div>
+      )}
+
+      {offers.length > 0 && (
+        <div className="mt-5">
+          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide opacity-60">Add-ons</label>
+          <div className="space-y-2">
+            {offers.map((a) => (
+              <label key={a.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={addOnIds.includes(a.id)}
+                  onChange={(e) => setAddOnIds((cur) => (e.target.checked ? [...cur, a.id] : cur.filter((x) => x !== a.id)))}
+                />
+                <span className="flex-1">{a.label}</span>
+                <span className="text-xs opacity-70">
+                  +{formatINR(a.price)}
+                  {a.perPerson ? " /person" : ""}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mt-5">
         <label className="mb-2 block text-xs font-semibold uppercase tracking-wide opacity-60">
           Coupon Code
@@ -135,19 +206,29 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
             <Tag size={14} className="opacity-50" />
             <input
               value={coupon}
-              onChange={(e) => setCoupon(e.target.value.toUpperCase())}
-              placeholder="TREK5"
+              onChange={(e) => {
+                setCoupon(e.target.value.toUpperCase());
+                setCouponInfo(null);
+                setCouponMsg("");
+              }}
+              placeholder="BTT-XXXXXX or REF-XXXXXX"
               className="w-full bg-transparent text-sm focus:outline-none"
             />
           </div>
           <button
-            onClick={() => setApplied(coupon.length > 0)}
-            className="rounded-lg bg-forest px-3 text-xs font-semibold text-white cursor-pointer"
+            onClick={applyCoupon}
+            disabled={checking || !coupon.trim()}
+            className="rounded-lg bg-forest px-3 text-xs font-semibold text-white cursor-pointer disabled:cursor-default disabled:opacity-50"
           >
-            Apply
+            {checking ? "Checking" : "Apply"}
           </button>
         </div>
-        {applied && <p className="mt-1.5 text-xs text-forest-light">Coupon applied! 5% off</p>}
+        {couponInfo && (
+          <p className="mt-1.5 text-xs text-forest-light">
+            Coupon {prettyCode(couponInfo.code)} applied: {couponLabel(couponInfo.kind, couponInfo.value)}. It works once, so book now.
+          </p>
+        )}
+        {couponMsg && <p className="mt-1.5 text-xs text-saffron">{couponMsg}</p>}
       </div>
 
       <div className="mt-5 space-y-2 border-t border-foreground/10 pt-4 text-sm">
@@ -155,7 +236,7 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
           <span>
             {formatINR(pkg.discountPrice)} x {seats}
           </span>
-          <span>{formatINR(total)}</span>
+          <span>{formatINR(price.base)}</span>
         </div>
         {discount > 0 && (
           <div className="flex justify-between text-forest-light">
@@ -163,16 +244,49 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
             <span>-{formatINR(discount)}</span>
           </div>
         )}
-        {applied && (
+        {price.earlyBird > 0 && (
           <div className="flex justify-between text-forest-light">
-            <span>Coupon discount</span>
-            <span>-{formatINR(couponDiscount)}</span>
+            <span>Early-bird offer ({price.earlyBirdPercent}%)</span>
+            <span>-{formatINR(price.earlyBird)}</span>
           </div>
         )}
-        <div className="flex justify-between border-t border-foreground/10 pt-2 font-heading text-base font-bold">
-          <span>Total</span>
-          <span>{formatINR(finalTotal)}</span>
+        {price.group > 0 && (
+          <div className="flex justify-between text-forest-light">
+            <span>Group discount ({price.groupPercent}%)</span>
+            <span>-{formatINR(price.group)}</span>
+          </div>
+        )}
+        {price.addOnLines.map((l) => (
+          <div key={l.label} className="flex justify-between opacity-70">
+            <span>{l.label}</span>
+            <span>+{formatINR(l.amount)}</span>
+          </div>
+        ))}
+        {couponInfo && price.coupon > 0 && (
+          <div className="flex justify-between text-forest-light">
+            <span>Coupon discount</span>
+            <span>-{formatINR(price.coupon)}</span>
+          </div>
+        )}
+        <div className="flex justify-between opacity-70">
+          <span>GST ({GST_RATE * 100}%)</span>
+          <span>+{formatINR(price.gst)}</span>
         </div>
+        <div className="flex justify-between border-t border-foreground/10 pt-2 font-heading text-base font-bold">
+          <span>Total (incl. GST)</span>
+          <span>{formatINR(price.total)}</span>
+        </div>
+        {priced && price.isAdvance && (
+          <div className="rounded-lg bg-saffron/10 p-2.5 text-xs">
+            <p className="flex justify-between font-semibold">
+              <span>Pay now to confirm</span>
+              <span>{formatINR(price.payNow)}</span>
+            </p>
+            <p className="mt-1 opacity-70">
+              Balance {formatINR(price.balance)} is paid later, by {price.balanceDueDate}.
+            </p>
+          </div>
+        )}
       </div>
 
       {left === 0 ? (
@@ -188,7 +302,7 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
       ) : (
         <Button asChild variant="saffron" size="lg" className="mt-5 w-full">
           {selectedIso ? (
-            <Link href={`/packages/${pkg.slug}/book?date=${selectedIso}&seats=${seats}`}>Book Now</Link>
+            <Link href={`/packages/${pkg.slug}/book?date=${selectedIso}&seats=${seats}${couponInfo ? `&coupon=${couponInfo.code}` : ""}${addOnIds.length ? `&addons=${addOnIds.join(",")}` : ""}`}>Book Now</Link>
           ) : (
             <a
               href={whatsappLink(
@@ -230,6 +344,13 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
           <FileDown size={16} /> Download Itinerary
         </a>
       </div>
+
+      <Link
+        href={`/private-trips?trip=${encodeURIComponent(pkg.title)}`}
+        className="mt-3 block text-center text-xs font-medium text-royal-light hover:underline"
+      >
+        Going as a private group? Plan a custom trip
+      </Link>
 
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs opacity-60">
         <ShieldCheck size={13} /> Secure payments via UPI, Cards & Netbanking

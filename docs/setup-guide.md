@@ -183,3 +183,43 @@ Customers sign in at `/login` with their mobile number and a 6-digit SMS code (F
 5. Real SMS beyond the free daily allowance needs the Blaze plan (already on).
 
 Customers get a session cookie (`btt_customer_session`, 14 days). The `/account` page shows their name, number and the bookings they made while signed in. Booking forms pre-fill their number. Booking without signing in still works.
+
+## Online payments (Cashfree)
+
+Customers pay the full amount, GST (5%) included, right after they send their booking details. Their seats are held
+while they pay. If Cashfree is not set up, booking works as before: a request that BTT follows up by phone.
+
+1. Create a Cashfree account (merchant.cashfree.com) and, under **Developers > API keys**, copy the App ID and Secret Key.
+   Start with the **Test** (sandbox) keys.
+2. Add these environment variables (`.env.local`, and on Netlify or Vercel):
+   - `CASHFREE_APP_ID`
+   - `CASHFREE_SECRET_KEY`
+   - `CASHFREE_ENV`: `sandbox` while testing, `production` when you go live (production needs the **Production** keys).
+3. Under **Developers > Webhooks**, add `https://YOUR-SITE/api/payments/webhook` and turn on **Payment success**. This records a
+   payment even if the customer closes the browser right after paying.
+4. Redeploy after changing variables.
+
+Testing: use a sandbox UPI id or the test cards in Cashfree's docs. After a successful payment the booking shows
+**Paid online** on the admin batch page and **Paid** on the customer's account page. The payment records are in the
+Firestore `payments` collection.
+
+## Coupons
+
+There is no shared coupon code. In the admin panel, open **Coupons**, choose a percentage or a rupee amount, and press
+**Make coupon**. Send the code (a copy and WhatsApp button are provided) to that one person. The coupon works once and
+expires 30 minutes after you make it. The customer enters it in the **Coupon Code** box on the trip page before
+pressing Book Now; the discount comes off the booking total and GST is added on what is left. A coupon only applies to
+bookings paid online (Cashfree), and it is given back automatically if the booking does not go through.
+
+## Offers, add-ons and advance payments
+
+Set these per trip in the admin trip editor, in the "Offers, add-ons & advance" section. All of it is optional.
+
+- **Early-bird discount**: a percent off the rate for bookings made up to a date.
+- **Group discounts**: a percent off when a booking has at least N people. The best matching tier applies.
+- **Add-ons**: extras such as a single room or extra meals, priced per person or per booking. The chosen add-ons show next to each traveller in the batch.
+- **Advance**: the share paid now to confirm the trip. The balance is due a set number of days before departure (7 by default). A booking made after that date pays in full.
+
+Price order: offers off the rate, then add-ons, then any coupon, then 5% GST. The same function (`src/lib/pricing.ts`) shows the price on the page and charges it on the server.
+
+A customer pays the balance from My account ("Pay balance"). It opens a second Cashfree order, and the batch list shows "Advance paid · balance due" until it is settled.

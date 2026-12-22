@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/captain/client";
 import { MAX_PEOPLE_PER_SUBMISSION } from "@/lib/captain/schemas";
+import { PaymentPanel, type PaymentSessionInfo } from "@/components/payments/PaymentPanel";
 
 const EMPTY_PERSON = {
   name: "",
@@ -68,7 +69,8 @@ export function RegistrationForm({
   const [website, setWebsite] = useState(""); // honeypot: hidden from people, filled in by bots
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ ref: string; added: number; duplicates: number } | null>(null);
+  const [done, setDone] = useState<{ ref: string; added: number; duplicates: number; payment?: PaymentSessionInfo | null } | null>(null);
+  const [paid, setPaid] = useState(false);
 
   const setPerson = (i: number, key: keyof Person, value: string) =>
     setPeople((cur) => cur.map((p, j) => (j === i ? { ...p, [key]: value } : p)));
@@ -85,7 +87,7 @@ export function RegistrationForm({
         consent,
         website,
       };
-      setDone(await api<{ ref: string; added: number; duplicates: number }>(endpoint, "POST", payload));
+      setDone(await api<{ ref: string; added: number; duplicates: number; payment?: PaymentSessionInfo | null }>(endpoint, "POST", payload));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -97,8 +99,29 @@ export function RegistrationForm({
     return (
       <div className="rounded-2xl border border-forest-light/40 bg-forest-light/10 p-8 text-center">
         <CheckCircle2 size={40} className="mx-auto text-forest-light" />
-        <h2 className="mt-3 font-heading text-2xl font-bold">Details received</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm opacity-80">{successText}</p>
+        <h2 className="mt-3 font-heading text-2xl font-bold">{paid ? (done.payment?.kind === "advance" && done.payment.balance ? "Seats confirmed" : "Booking paid") : "Details received"}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm opacity-80">
+          {done.payment
+            ? paid
+              ? done.payment.kind === "advance" && done.payment.balance
+                ? `Thank you! Your advance is received and your seats are confirmed. The balance of ₹${done.payment.balance.toLocaleString("en-IN")}${done.payment.balanceDueDate ? ` is due by ${done.payment.balanceDueDate}` : " is due later"}. You can pay it from My account.`
+                : "Thank you! Your payment is received. BTT will contact you to confirm your seats and share the trip details."
+              : done.payment.kind === "advance"
+              ? "Your seats are held. Pay the advance below to confirm your trip; the balance is paid later."
+              : "Your seats are held. Complete the payment below to secure your booking."
+            : successText}
+        </p>
+        {done.payment && (
+          <div className="mt-5 flex justify-center">
+            <PaymentPanel
+              orderId={done.payment.orderId}
+              amount={done.payment.amount}
+              session={done.payment}
+              autoStart
+              onPaid={() => setPaid(true)}
+            />
+          </div>
+        )}
         {done.duplicates > 0 && (
           <p className="mt-2 text-xs opacity-70">
             {done.duplicates} {done.duplicates === 1 ? "person was" : "people were"} already registered, so nothing was added twice.

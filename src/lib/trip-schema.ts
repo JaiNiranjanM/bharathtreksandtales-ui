@@ -74,6 +74,9 @@ export const aiTripSchema = z.object({
 
 export type AiTrip = z.infer<typeof aiTripSchema>;
 
+/** A trip needs a cover and at least this many photos in total before it can be published. */
+export const MIN_TRIP_PHOTOS = 5;
+
 const str = z.string().trim();
 const strList = z.array(str.min(1)).default([]);
 
@@ -127,6 +130,36 @@ export const tripInputSchema = z.object({
   safetyNotes: strList,
   departures: z.array(str.regex(/^\d{4}-\d{2}-\d{2}$/, "Dates must be YYYY-MM-DD")).default([]),
   sources: z.array(z.object({ title: str, url: str })).default([]),
+  // Offers and payment terms (all optional; see lib/pricing.ts).
+  earlyBird: z
+    .object({
+      percent: z.coerce.number().min(1, "Early-bird discount must be at least 1%").max(90),
+      until: str.regex(/^\d{4}-\d{2}-\d{2}$/, "Early-bird date must be YYYY-MM-DD"),
+    })
+    .nullable()
+    .optional(),
+  groupDiscounts: z
+    .array(
+      z.object({
+        minSeats: z.coerce.number().int().min(2, "A group is 2 or more people").max(50),
+        percent: z.coerce.number().min(1).max(90),
+      })
+    )
+    .max(6)
+    .optional(),
+  addOns: z
+    .array(
+      z.object({
+        id: str.min(1).max(30),
+        label: str.min(1, "Name each add-on").max(60),
+        price: z.coerce.number().min(0).max(1_000_000),
+        perPerson: z.boolean(),
+      })
+    )
+    .max(10)
+    .optional(),
+  advancePercent: z.coerce.number().int().min(0).max(90).optional(),
+  balanceDueDays: z.coerce.number().int().min(0).max(120).optional(),
 });
 
 export type TripInput = z.infer<typeof tripInputSchema>;

@@ -13,13 +13,36 @@ import { Field, Section, inputClass } from "./fields";
 const EMPTY = { name: "", phone: "", age: "", gender: "", pickupPoint: "", emergencyName: "", emergencyPhone: "", medicalNotes: "", notes: "" };
 type Values = typeof EMPTY;
 
+/** A WhatsApp message that reminds a traveller of the trip and gives them the captain's number. */
+function reminderLink(
+  t: TravellerDoc,
+  r: { trip: string; date: string; captains: { name: string; phone: string }[]; meet: string }
+) {
+  const digits = (t.contactPhone || t.phone).replace(/\D/g, "").slice(-10);
+  const who = t.contactName || t.name;
+  const captain = r.captains.length
+    ? ` Your captain: ${r.captains.map((c) => `${c.name}${c.phone ? ` ${c.phone}` : ""}`).join(", ")}.`
+    : "";
+  const text = `Hi ${who}, a reminder from Bharath Treks & Tales: ${r.trip} starts on ${r.date}.${r.meet ? ` ${r.meet}` : ""}${captain} See you there!`;
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
+}
+
 const toPayload = (v: Values) => ({
   ...v,
   age: v.age.trim() === "" ? null : Number(v.age),
 });
 
 /** The traveller list for a batch: add, edit, delete, or import from a CSV file. */
-export function TravellersAdmin({ batchId, travellers }: { batchId: string; travellers: TravellerDoc[] }) {
+export function TravellersAdmin({
+  batchId,
+  travellers,
+  reminder,
+}: {
+  batchId: string;
+  travellers: TravellerDoc[];
+  /** What a trip reminder says: the trip, the start date and the captain(s) travellers can call. */
+  reminder?: { trip: string; date: string; captains: { name: string; phone: string }[]; meet: string };
+}) {
   const router = useRouter();
   const url = `/api/admin/batches/${batchId}/travellers`;
   const [editing, setEditing] = useState<{ id?: string; values: Values } | null>(null);
@@ -59,6 +82,18 @@ export function TravellersAdmin({ batchId, travellers }: { batchId: string; trav
   }
 
   async function remove(t: TravellerDoc) {
+    if (t.paid || t.advancePaid) {
+      alert(`${t.name} has paid for this trip. Money has to be refunded in Cashfree first, so they can't be removed here.`);
+      return;
+    }
+    // A website booking is cancelled as a whole: everyone in it shares one payment, which is closed so it can't be paid later.
+    const group = t.submissionId ? travellers.filter((x) => x.submissionId === t.submissionId).length : 1;
+    if (t.submissionId) {
+      if (confirm(`Cancel this unpaid booking (${group} ${group === 1 ? "person" : "people"}, ref ${t.submissionId.slice(0, 6).toUpperCase()})? The seats are freed and the payment link stops working.`)) {
+        await run({ action: "cancel", id: t.id });
+      }
+      return;
+    }
     if (confirm(`Remove ${t.name} from this trip?`)) await run({ action: "delete", id: t.id });
   }
 
@@ -240,6 +275,28 @@ export function TravellersAdmin({ batchId, travellers }: { batchId: string; trav
                       >
                         {t.status === "pending" ? "Pending" : "Confirmed"}
                       </span>
+                      {t.paid && <span className="rounded-full bg-forest-light/15 px-2 py-0.5 font-semibold text-forest-light">Paid online</span>}
+                      {!t.paid && t.advancePaid && (
+                        <span className="rounded-full bg-saffron/15 px-2 py-0.5 font-semibold text-saffron">
+                          Advance paid · balance ₹{t.balanceDue ?? 0}
+                          {t.balanceDueDate ? ` due ${t.balanceDueDate}` : ""}
+                        </span>
+                      )}
+                      {reminder && (t.contactPhone || t.phone) && (
+                        <a
+                          href={reminderLink(t, reminder)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full bg-[#25D366] px-2 py-0.5 font-semibold text-white"
+                        >
+                          Remind
+                        </a>
+                      )}
+                      {t.addOns?.map((a) => (
+                        <span key={a} className="rounded-full bg-royal/10 px-2 py-0.5 font-semibold text-royal-light">
+                          {a}
+                        </span>
+                      ))}
                       <span className="opacity-60">
                         {SOURCE_LABEL[t.source]}
                         {t.submissionId && ` · ref ${t.submissionId.slice(0, 6).toUpperCase()}`}

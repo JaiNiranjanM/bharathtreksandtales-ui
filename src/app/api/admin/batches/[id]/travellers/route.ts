@@ -4,6 +4,7 @@ import { travellerSchema } from "@/lib/captain/schemas";
 import { batchRef, getBatch, refreshTravellerCounts } from "@/lib/captain/store";
 import { adminOnly, fail, zodMessage } from "@/lib/captain/http";
 import { adminDb } from "@/lib/firebase/admin";
+import { CancelError, cancelUnpaidBooking } from "@/lib/payments/store";
 
 const MAX_IMPORT = 300;
 
@@ -12,6 +13,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("import"), rows: z.array(travellerSchema).min(1).max(MAX_IMPORT) }),
   z.object({ action: z.literal("update"), id: z.string().min(1), traveller: travellerSchema }),
   z.object({ action: z.literal("delete"), id: z.string().min(1) }),
+  z.object({ action: z.literal("cancel"), id: z.string().min(1) }),
   z.object({ action: z.literal("confirm"), id: z.string().min(1) }),
   z.object({ action: z.literal("confirmAll") }),
 ]);
@@ -56,6 +58,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       await col.doc(body.id).delete();
       await refreshTravellerCounts(id);
       return NextResponse.json({ ok: true });
+    case "cancel":
+      try {
+        return NextResponse.json({ ok: true, ...(await cancelUnpaidBooking(id, body.id)) });
+      } catch (err) {
+        if (err instanceof CancelError) return fail(err.message, 409);
+        console.error("Cancel booking failed", err);
+        return fail("Could not cancel the booking. Please try again.", 500);
+      }
     case "confirm":
       await col.doc(body.id).update({ status: "confirmed" });
       await refreshTravellerCounts(id);

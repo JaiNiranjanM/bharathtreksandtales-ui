@@ -17,6 +17,8 @@ const personKey = (name: string, phone: string) =>
 
 export interface RegistrationResult {
   ref: string;
+  /** Server use only (ties payments to these travellers). Never send to the browser. */
+  submissionId: string;
   added: number;
   duplicates: number;
   /** Seats still free on this departure afterwards; null when there is no limit. */
@@ -35,6 +37,8 @@ export async function registerTravellers(
     source: Extract<TravellerSource, "website" | "link">;
     contact: { name: string; phone: string; email: string };
     travellers: TravellerInput[];
+    /** Names of the add-ons the booking includes, shown to BTT next to each traveller. */
+    addOns?: string[];
   }
 ): Promise<RegistrationResult> {
   const ref = batchRef(batchId);
@@ -86,6 +90,7 @@ export async function registerTravellers(
           contactPhone: input.contact.phone,
           contactEmail: input.contact.email,
           submissionId,
+          ...(input.addOns?.length ? { addOns: input.addOns } : {}),
           createdAt: now,
         });
       }
@@ -95,6 +100,7 @@ export async function registerTravellers(
 
     return {
       ref: submissionId.slice(0, 6).toUpperCase(),
+      submissionId,
       added: fresh.length,
       duplicates,
       seatsLeft: batch.capacity === null ? null : Math.max(0, batch.capacity - taken - fresh.length),
