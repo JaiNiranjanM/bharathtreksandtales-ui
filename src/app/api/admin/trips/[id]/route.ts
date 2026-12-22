@@ -47,6 +47,12 @@ export async function PUT(request: Request, { params }: Ctx) {
     );
   }
   const { trip, status } = parsed.data;
+  if (trip.recurring === false && trip.departures.length > 1) {
+    return NextResponse.json(
+      { error: "A one-time trip has one date. Switch it to recurring to keep several dates." },
+      { status: 400 }
+    );
+  }
   const photoCount = [trip.image, ...trip.gallery].filter(Boolean).length;
   if (status === "published" && photoCount < MIN_TRIP_PHOTOS) {
     return NextResponse.json(

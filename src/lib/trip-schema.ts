@@ -129,6 +129,8 @@ export const tripInputSchema = z.object({
   thingsToCarry: strList,
   safetyNotes: strList,
   departures: z.array(str.regex(/^\d{4}-\d{2}-\d{2}$/, "Dates must be YYYY-MM-DD")).default([]),
+  /** A recurring trip runs on several dates; a one-time trip has a single date. */
+  recurring: z.boolean().optional(),
   sources: z.array(z.object({ title: str, url: str })).default([]),
   // Offers and payment terms (all optional; see lib/pricing.ts).
   earlyBird: z
@@ -183,6 +185,7 @@ export const generateRequestSchema = z.object({
   discountPrice: z.coerce.number().min(0).default(0),
   seatsLeft: z.coerce.number().int().min(0).default(20),
   departures: z.array(z.string()).default([]),
+  recurring: z.boolean().default(false),
   /** Trip types the admin picked (several allowed). Empty means "let the AI decide". */
   categories: z.array(z.enum(categoryIds)).default([]),
   notes: z.string().default(""),

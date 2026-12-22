@@ -76,6 +76,8 @@ function toForm(doc: TripDoc): TripInput {
     thingsToCarry: doc.thingsToCarry ?? [],
     safetyNotes: doc.safetyNotes ?? [],
     departures: doc.departures ?? [],
+    // Trips saved before this option existed count as recurring when they already have several dates.
+    recurring: doc.recurring ?? (doc.departures?.length ?? 0) > 1,
     sources: doc.sources ?? [],
     earlyBird: doc.earlyBird ?? null,
     groupDiscounts: doc.groupDiscounts ?? [],
@@ -119,6 +121,15 @@ function GeneratingView({ trip, onDone }: { trip: TripDoc; onDone: (t: TripDoc) 
   }, [trip.id, onDone]);
 
   const step = elapsed < 15 ? 0 : elapsed < 100 ? 1 : 2;
+  const [stopping, setStopping] = useState(false);
+
+  async function stop() {
+    if (!confirm("Stop writing this trip page? You can discard it and start again.")) return;
+    setStopping(true);
+    const res = await fetch(`/api/admin/trips/${trip.id}/stop`, { method: "POST" }).catch(() => null);
+    if (res?.ok) onDone({ ...trip, status: "failed", error: "Stopped by you before it finished.", updatedAt: Date.now() });
+    else setStopping(false);
+  }
 
   return (
     <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-foreground/10 bg-surface p-8 text-center">
@@ -142,6 +153,12 @@ function GeneratingView({ trip, onDone }: { trip: TripDoc; onDone: (t: TripDoc) 
         ))}
       </ul>
       <p className="mt-6 text-xs opacity-40">{elapsed}s elapsed</p>
+      {elapsed > 240 && (
+        <p className="mt-3 text-sm text-saffron">This is taking longer than usual. You can stop it and try again.</p>
+      )}
+      <Button type="button" variant="outline" size="sm" onClick={stop} disabled={stopping} className="mt-4">
+        {stopping ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />} Stop
+      </Button>
     </div>
   );
 }
@@ -529,8 +546,38 @@ function Editor({ trip, onSaved }: { trip: TripDoc; onSaved: (t: TripDoc) => voi
                 />
               </Field>
             </div>
-            <Field label="Departure dates">
-              <DateListEditor value={form.departures} onChange={(v) => set("departures", v)} />
+            <Field label="Trip schedule">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    [false, "One-time trip", "one date"],
+                    [true, "Recurring trip", "several dates"],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      if (!value && form.departures.length > 1 && !confirm("A one-time trip keeps only its earliest date. Continue?")) return;
+                      setForm((f) => ({
+                        ...f,
+                        recurring: value,
+                        departures: value ? f.departures : [...f.departures].sort().slice(0, 1),
+                      }));
+                      setDirty(true);
+                    }}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-left text-xs font-medium cursor-pointer",
+                      !!form.recurring === value ? "border-royal bg-royal text-white" : "border-foreground/15 hover:bg-foreground/5"
+                    )}
+                  >
+                    {label} <span className="opacity-70">({hint})</span>
+                  </button>
+                ))}
+              </div>
+            </Field>
+            <Field label={form.recurring ? "Departure dates" : "Trip date"}>
+              <DateListEditor value={form.departures} onChange={(v) => set("departures", v)} single={!form.recurring} />
             </Field>
           </Section>
 

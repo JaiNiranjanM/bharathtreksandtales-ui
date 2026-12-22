@@ -15,6 +15,7 @@ import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_E164, whatsappLink } from "@/lib/c
 export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
   const options = getDepartureOptions(pkg);
   const dates = options.map((o) => o.label);
+  const noDates = options.length === 0;
   const [selectedDate, setSelectedDate] = useState(dates[0]);
   const [pickup, setPickup] = useState(pkg.pickupLocations[0]);
   const [seats, setSeats] = useState(1);
@@ -102,6 +103,7 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
         <label className="mb-2 block text-xs font-semibold uppercase tracking-wide opacity-60">
           Select Date
         </label>
+        {noDates && <p className="text-sm opacity-70">No dates are open right now. Message us and we will tell you the next one.</p>}
         <div className="flex flex-wrap gap-2">
           {dates.map((d) => (
             <button
@@ -289,7 +291,17 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
         )}
       </div>
 
-      {left === 0 ? (
+      {noDates ? (
+        <Button asChild variant="saffron" size="lg" className="mt-5 w-full">
+          <a
+            href={whatsappLink(`Hi Bharath Treks & Tales, when is the next date for "${pkg.title}"?`)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Ask for the next date
+          </a>
+        </Button>
+      ) : left === 0 ? (
         <Button asChild variant="outline" size="lg" className="mt-5 w-full">
           <a
             href={whatsappLink(`Hi Bharath Treks & Tales, "${pkg.title}" on ${selectedDate} is sold out. Please add me to the waiting list.`)}
