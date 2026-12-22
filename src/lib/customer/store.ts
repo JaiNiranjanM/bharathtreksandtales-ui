@@ -59,3 +59,14 @@ export async function listCustomerBookings(uid: string): Promise<CustomerBooking
   const snap = await customers().doc(uid).collection("bookings").orderBy("createdAt", "desc").limit(50).get();
   return snap.docs.map((d) => d.data() as CustomerBooking);
 }
+
+/** The trips a customer saved (by trip id), kept on their account so the list follows them across devices. */
+export async function getWishlist(uid: string): Promise<string[]> {
+  const snap = await customers().doc(uid).get();
+  const ids = snap.get("wishlist");
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+}
+
+export async function saveWishlist(uid: string, ids: string[]) {
+  await customers().doc(uid).set({ wishlist: ids.slice(0, 100) }, { merge: true });
+}

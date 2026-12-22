@@ -66,7 +66,16 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
 
       <BatchControls batch={batch} state={access.state} pendingClaims={expenses.filter((e) => e.status === "pending").length} />
       <BatchJoinLink batch={batch} origin={origin} />
-      <TravellersAdmin batchId={id} travellers={travellers} />
+      <TravellersAdmin
+        batchId={id}
+        travellers={travellers}
+        reminder={{
+          trip: batch.tripTitle,
+          date: prettyDate(batch.startDate),
+          captains: captains.filter((c) => batch.captainUids.includes(c.uid)).map((c) => ({ name: c.name, phone: c.phone })),
+          meet: "",
+        }}
+      />
       <MoneyAdmin batchId={id} advances={advances} expenses={expenses} settlements={settlements} />
 
       <div>

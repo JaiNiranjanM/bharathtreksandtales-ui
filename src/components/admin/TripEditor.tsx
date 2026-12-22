@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PackageDetailView } from "@/components/packages/PackageDetailView";
 import { allIndianStates, categories, getItineraryDays } from "@/lib/data";
-import { difficultyLevels, slugify, type TripInput } from "@/lib/trip-schema";
+import { MIN_TRIP_PHOTOS, difficultyLevels, slugify, type TripInput } from "@/lib/trip-schema";
 import { tripDocToPackage, type TripDoc } from "@/lib/trip-doc";
 import { uploadPhoto } from "@/lib/firebase/upload";
 import { cn } from "@/lib/utils";
@@ -217,6 +217,13 @@ function Editor({ trip, onSaved }: { trip: TripDoc; onSaved: (t: TripDoc) => voi
   }
 
   async function save(status: "draft" | "published") {
+    if (status === "published" && photos.length < MIN_TRIP_PHOTOS) {
+      setMessage({
+        type: "error",
+        text: `Add at least ${MIN_TRIP_PHOTOS} photos before publishing (you have ${photos.length}). The first one is the cover.`,
+      });
+      return;
+    }
     setSaving(status);
     setMessage(null);
     try {
@@ -438,7 +445,10 @@ function Editor({ trip, onSaved }: { trip: TripDoc; onSaved: (t: TripDoc) => voi
             </div>
           </Section>
 
-          <Section title="Photos" description="The first photo is the cover. Hover a photo to make it the cover or remove it.">
+          <Section
+            title={`Photos (${photos.length} of ${MIN_TRIP_PHOTOS} needed)`}
+            description={`Add at least ${MIN_TRIP_PHOTOS} photos to publish. The first photo is the cover. Hover a photo to make it the cover or remove it.`}
+          >
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
               {photos.map((url, i) => (
                 <div key={url} className="group relative aspect-square overflow-hidden rounded-lg bg-foreground/5">

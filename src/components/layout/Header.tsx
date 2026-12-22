@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,6 +17,7 @@ const navLinks = [
   { label: "Spiritual", href: "/packages?category=spiritual" },
   { label: "Explore Map", href: "/explore" },
   { label: "Past Trips", href: "/past-trips" },
+  { label: "Private Trips", href: "/private-trips" },
   { label: "Blog", href: "/blog" },
 ];
 
@@ -24,7 +25,9 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const wishlist = useAppStore((s) => s.wishlist);
+  const setWishlist = useAppStore((s) => s.setWishlist);
   const [signedIn, setSignedIn] = useState(false);
+  const wishlistReady = useRef(false);
 
   useEffect(() => {
     fetch("/api/customer/session")
@@ -32,6 +35,29 @@ export function Header() {
       .then((d: { customer: unknown }) => setSignedIn(Boolean(d.customer)))
       .catch(() => {});
   }, []);
+
+  // Signed-in customers keep their saved trips on their account: merge with this device's list once, then keep it saved.
+  useEffect(() => {
+    if (!signedIn) return;
+    fetch("/api/customer/wishlist")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { ids?: string[] } | null) => {
+        if (d?.ids) setWishlist(Array.from(new Set([...useAppStore.getState().wishlist, ...d.ids])));
+      })
+      .catch(() => {})
+      .finally(() => {
+        wishlistReady.current = true;
+      });
+  }, [signedIn, setWishlist]);
+
+  useEffect(() => {
+    if (!signedIn || !wishlistReady.current) return;
+    fetch("/api/customer/wishlist", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: wishlist }),
+    }).catch(() => {});
+  }, [wishlist, signedIn]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -80,7 +106,7 @@ export function Header() {
             <Search size={17} />
           </button>
           <Link
-            href="/dashboard/wishlist"
+            href="/wishlist"
             aria-label="Wishlist"
             className="relative hidden h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-foreground/10 md:flex"
           >

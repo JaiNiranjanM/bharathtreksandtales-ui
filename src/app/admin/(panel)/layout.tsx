@@ -31,6 +31,12 @@ export default async function AdminPanelLayout({ children }: { children: React.R
             <Link href="/admin/captains" className="rounded-full px-3 py-1.5 hover:bg-foreground/5">
               Captains
             </Link>
+            <Link href="/admin/reviews" className="rounded-full px-3 py-1.5 hover:bg-foreground/5">
+              Reviews
+            </Link>
+            <Link href="/admin/enquiries" className="rounded-full px-3 py-1.5 hover:bg-foreground/5">
+              Requests
+            </Link>
             <Link href="/admin/balances" className="rounded-full px-3 py-1.5 hover:bg-foreground/5">
               Balances
             </Link>

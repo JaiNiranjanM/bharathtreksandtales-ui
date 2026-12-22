@@ -12,9 +12,10 @@ import { prettyDate, seatsLeft } from "@/lib/captain/core";
 import { findBatchForTripDate } from "@/lib/captain/store";
 import { isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { getPackageBySlug } from "@/lib/trips";
-import { couponLabel, prettyCode } from "@/lib/coupons";
+import { couponLabel, prettyCode, type CouponKind } from "@/lib/coupons";
+import { checkReferral, getReferralInfo, isReferralCode } from "@/lib/referrals";
 import { pickAddOns, priceBooking } from "@/lib/pricing";
-import { checkCoupon, type CouponDoc } from "@/lib/coupons-store";
+import { checkCoupon } from "@/lib/coupons-store";
 import { formatINR, GST_RATE } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -47,15 +48,26 @@ export default async function BookPage({
 
   // A coupon from the trip page. Looked at here only to show the price; it is checked and used again when the booking is sent.
   const payOnline = isCashfreeConfigured();
-  let coupon: CouponDoc | null = null;
+  let coupon: { code: string; kind: CouponKind; value: number } | null = null;
+  let isReferral = false;
   let couponProblem = "";
   if (couponParam && payOnline) {
     try {
-      coupon = await checkCoupon(couponParam);
+      if (isReferralCode(couponParam)) {
+        if (!me) throw new Error("Please sign in to use a referral code.");
+        const r = await checkReferral(couponParam, me.uid);
+        coupon = { code: r.code, kind: "flat", value: r.off };
+        isReferral = true;
+      } else {
+        const c = await checkCoupon(couponParam);
+        coupon = { code: c.code, kind: c.kind, value: c.value };
+      }
     } catch (err) {
       couponProblem = err instanceof Error ? err.message : "That coupon could not be used.";
     }
   }
+  // Referral credit earned from friends is used automatically when no coupon or code is applied.
+  const credit = !coupon && me && payOnline ? ((await getReferralInfo(me.uid).catch(() => null))?.credit ?? 0) : 0;
   const addOnIds = pickAddOns(pkg.pricing, addonsParam.split(",").filter(Boolean).slice(0, 10)).map((a) => a.id);
   const price = priceBooking({
     rate: pkg.discountPrice,
@@ -63,7 +75,7 @@ export default async function BookPage({
     date,
     rules: pkg.pricing,
     addOnIds,
-    coupon: coupon ? { kind: coupon.kind, value: coupon.value } : null,
+    coupon: coupon ? { kind: coupon.kind, value: coupon.value } : credit > 0 ? { kind: "flat", value: credit } : null,
   });
 
   return (
@@ -152,10 +164,16 @@ export default async function BookPage({
                       <span>+{formatINR(l.amount)}</span>
                     </p>
                   ))}
+                  {!coupon && credit > 0 && price.coupon > 0 && (
+                    <p className="flex justify-between gap-4 text-forest-light">
+                      <span>Referral credit</span>
+                      <span>-{formatINR(price.coupon)}</span>
+                    </p>
+                  )}
                   {coupon && price.coupon > 0 && (
                     <p className="flex justify-between gap-4 text-forest-light">
                       <span>
-                        Coupon {prettyCode(coupon.code)} ({couponLabel(coupon.kind, coupon.value)})
+                        {isReferral ? "Referral code" : "Coupon"} {prettyCode(coupon.code)} ({couponLabel(coupon.kind, coupon.value)})
                       </span>
                       <span>-{formatINR(price.coupon)}</span>
                     </p>
@@ -183,7 +201,9 @@ export default async function BookPage({
                 {couponProblem && <p className="mt-2 text-xs font-medium text-saffron">{couponProblem} The full price applies.</p>}
                 {coupon && (
                   <p className="mt-2 text-xs opacity-70">
-                    This coupon works once. It is used when you send your details, so finish booking now.
+                    {isReferral
+                      ? "This welcome offer is for your first booking. It is applied when you send your details."
+                      : "This coupon works once. It is used when you send your details, so finish booking now."}
                   </p>
                 )}
                 {left !== null && left <= 6 && (

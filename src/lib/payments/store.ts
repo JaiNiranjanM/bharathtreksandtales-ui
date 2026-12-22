@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { adminDb } from "../firebase/admin";
 import type { PriceBreakdown } from "../pricing";
 import { batchRef, refreshTravellerCounts } from "../captain/store";
+import { restoreCredit, rewardReferrer, type CreditPart } from "../referrals";
 import {
   CASHFREE_MODE,
   createCashfreeOrder,
@@ -30,6 +31,12 @@ export interface PaymentDoc {
   subtotal: number;
   discount: number;
   couponCode: string | null;
+  /** The customer whose referral code was used, who earns credit once this booking is paid. */
+  referrerUid?: string | null;
+  /** Referral credit (rupees) taken off this booking; given back if the booking is cancelled unpaid. */
+  creditUsed?: number;
+  /** Which credit entries that came from, so it can be returned exactly. */
+  creditParts?: CreditPart[];
   gst: number;
   total: number;
   /** What this order charges. For `full` it equals `total`. */
@@ -73,6 +80,9 @@ export async function startPayment(input: {
   seats: number;
   price: PriceBreakdown;
   couponCode: string | null;
+  referrerUid?: string | null;
+  creditUsed?: number;
+  creditParts?: CreditPart[];
   addOns: string[];
   contact: { name: string; phone: string; email: string };
   customerUid: string | null;
@@ -106,6 +116,9 @@ export async function startPayment(input: {
     subtotal: price.subtotal,
     discount: price.coupon,
     couponCode: input.couponCode,
+    referrerUid: input.referrerUid ?? null,
+    creditUsed: input.creditUsed ?? 0,
+    creditParts: input.creditParts ?? [],
     gst: price.gst,
     total: price.total,
     amount: price.payNow,
@@ -229,6 +242,11 @@ export async function settlePayment(orderId: string): Promise<{ found: boolean; 
   const cfPaymentId = await getCashfreePaymentId(orderId);
   await payments().doc(orderId).update({ status: "paid", paidAt: now, cfPaymentId });
 
+  // A friend's first paid booking earns the person who shared the code their credit.
+  if (payment.kind !== "balance" && payment.referrerUid && payment.customerUid) {
+    await rewardReferrer(payment.customerUid, payment.referrerUid).catch((err) => console.error("Referral reward failed", err));
+  }
+
   // An advance confirms the seats but leaves a balance; a full or balance payment settles the booking.
   const advanceOnly = payment.kind === "advance" && payment.balance > 0;
   const travellers = await batchRef(payment.batchId)
@@ -303,6 +321,7 @@ export async function cancelUnpaidBooking(batchId: string, travellerId: string):
         }
       }
       await payments().doc(p.orderId).update({ status: "cancelled" });
+      if (p.creditParts?.length && p.customerUid) await restoreCredit(p.customerUid, p.creditParts).catch(() => {});
     }
     const first = group[0];
     const uid = String(first?.get("customerUid") ?? "");

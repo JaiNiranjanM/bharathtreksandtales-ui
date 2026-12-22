@@ -13,13 +13,36 @@ import { Field, Section, inputClass } from "./fields";
 const EMPTY = { name: "", phone: "", age: "", gender: "", pickupPoint: "", emergencyName: "", emergencyPhone: "", medicalNotes: "", notes: "" };
 type Values = typeof EMPTY;
 
+/** A WhatsApp message that reminds a traveller of the trip and gives them the captain's number. */
+function reminderLink(
+  t: TravellerDoc,
+  r: { trip: string; date: string; captains: { name: string; phone: string }[]; meet: string }
+) {
+  const digits = (t.contactPhone || t.phone).replace(/\D/g, "").slice(-10);
+  const who = t.contactName || t.name;
+  const captain = r.captains.length
+    ? ` Your captain: ${r.captains.map((c) => `${c.name}${c.phone ? ` ${c.phone}` : ""}`).join(", ")}.`
+    : "";
+  const text = `Hi ${who}, a reminder from Bharath Treks & Tales: ${r.trip} starts on ${r.date}.${r.meet ? ` ${r.meet}` : ""}${captain} See you there!`;
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
+}
+
 const toPayload = (v: Values) => ({
   ...v,
   age: v.age.trim() === "" ? null : Number(v.age),
 });
 
 /** The traveller list for a batch: add, edit, delete, or import from a CSV file. */
-export function TravellersAdmin({ batchId, travellers }: { batchId: string; travellers: TravellerDoc[] }) {
+export function TravellersAdmin({
+  batchId,
+  travellers,
+  reminder,
+}: {
+  batchId: string;
+  travellers: TravellerDoc[];
+  /** What a trip reminder says: the trip, the start date and the captain(s) travellers can call. */
+  reminder?: { trip: string; date: string; captains: { name: string; phone: string }[]; meet: string };
+}) {
   const router = useRouter();
   const url = `/api/admin/batches/${batchId}/travellers`;
   const [editing, setEditing] = useState<{ id?: string; values: Values } | null>(null);
@@ -258,6 +281,16 @@ export function TravellersAdmin({ batchId, travellers }: { batchId: string; trav
                           Advance paid · balance ₹{t.balanceDue ?? 0}
                           {t.balanceDueDate ? ` due ${t.balanceDueDate}` : ""}
                         </span>
+                      )}
+                      {reminder && (t.contactPhone || t.phone) && (
+                        <a
+                          href={reminderLink(t, reminder)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full bg-[#25D366] px-2 py-0.5 font-semibold text-white"
+                        >
+                          Remind
+                        </a>
                       )}
                       {t.addOns?.map((a) => (
                         <span key={a} className="rounded-full bg-royal/10 px-2 py-0.5 font-semibold text-royal-light">

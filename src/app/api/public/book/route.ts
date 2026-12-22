@@ -6,6 +6,7 @@ import { bookSubmitSchema } from "@/lib/captain/schemas";
 import { getCustomerSession } from "@/lib/customer/auth";
 import { addCustomerBooking } from "@/lib/customer/store";
 import { CouponError, redeemCoupon, releaseCoupon, type CouponDoc } from "@/lib/coupons-store";
+import { type CreditPart, ReferralError, checkReferral, isReferralCode, reserveCredit, restoreCredit } from "@/lib/referrals";
 import { isFirebaseConfigured } from "@/lib/firebase/admin";
 import { notifyRegistration } from "@/lib/notify";
 import { isCashfreeConfigured } from "@/lib/payments/cashfree";
@@ -39,8 +40,25 @@ export async function POST(request: Request) {
   // A coupon only matters when the booking is paid online. It is used up now, before seats are saved, so the amount
   // the customer sees is the amount they pay; it is given back if the booking or the payment does not go through.
   const rate = trip.discountPrice || trip.price || 0;
+  let me: Awaited<ReturnType<typeof getCustomerSession>> = null;
+  try {
+    me = await getCustomerSession();
+  } catch {
+    /* a guest booking is fine */
+  }
   let coupon: CouponDoc | null = null;
-  if (couponInput && isCashfreeConfigured() && rate > 0) {
+  let referral: Awaited<ReturnType<typeof checkReferral>> | null = null;
+  if (couponInput && isReferralCode(couponInput) && isCashfreeConfigured() && rate > 0) {
+    // A friend's referral code takes the place of a coupon. It needs a signed-in customer on their first booking.
+    if (!me) return fail("Please sign in to use a referral code.", 401);
+    try {
+      referral = await checkReferral(couponInput, me.uid);
+    } catch (err) {
+      if (err instanceof ReferralError) return fail(err.message, 400);
+      console.error("Referral failed", err);
+      return fail("Could not check the referral code. Please try again.", 500);
+    }
+  } else if (couponInput && isCashfreeConfigured() && rate > 0) {
     try {
       coupon = await redeemCoupon(couponInput, `${contact.name} ${contact.phone}`.slice(0, 80));
     } catch (err) {
@@ -65,25 +83,29 @@ export async function POST(request: Request) {
     const { submissionId, ...publicResult } = result;
     let payment: PaymentSession | null = null;
     if (result.added > 0) {
-      let customerUid: string | null = null;
-      try {
-        customerUid = (await getCustomerSession())?.uid ?? null;
-      } catch {
-        /* a guest booking is fine */
-      }
+      const customerUid = me?.uid ?? null;
 
       // Online payment: the amount is worked out here from the trip's rate, never taken from the browser.
       // If payment cannot be set up, the booking still stands as a request and BTT follows up.
       if (isCashfreeConfigured() && rate > 0) {
+        let creditUsed = 0;
+        let creditParts: CreditPart[] = [];
         try {
-          const price = priceBooking({
-            rate,
-            seats: result.added,
-            date,
-            rules,
-            addOnIds,
-            coupon: coupon ? { kind: coupon.kind, value: coupon.value } : null,
-          });
+          const quote = (discount: { kind: "flat"; value: number } | { kind: "percent" | "flat"; value: number } | null) =>
+            priceBooking({ rate, seats: result.added, date, rules, addOnIds, coupon: discount });
+          let discount: { kind: "percent" | "flat"; value: number } | null = coupon
+            ? { kind: coupon.kind, value: coupon.value }
+            : referral
+              ? { kind: "flat", value: referral.off }
+              : null;
+          // With no coupon or referral code, a customer's referral credit is used up on this booking.
+          if (!discount && customerUid) {
+            const reserved = await reserveCredit(customerUid, quote(null).subtotal - 1);
+            creditUsed = reserved.total;
+            creditParts = reserved.parts;
+            if (creditUsed > 0) discount = { kind: "flat", value: creditUsed };
+          }
+          const price = quote(discount);
           payment = await startPayment({
             ref: result.ref,
             batchId: batch.id,
@@ -93,7 +115,10 @@ export async function POST(request: Request) {
             date: batch.startDate,
             seats: result.added,
             price,
-            couponCode: coupon?.code ?? null,
+            couponCode: coupon?.code ?? referral?.code ?? null,
+            referrerUid: referral?.referrerUid ?? null,
+            creditUsed,
+            creditParts,
             addOns: chosenAddOns.map((a) => a.label),
             contact,
             customerUid,
@@ -101,6 +126,7 @@ export async function POST(request: Request) {
           couponKept = coupon !== null;
         } catch (err) {
           console.error("Could not start payment", err);
+          if (creditParts.length && customerUid) await restoreCredit(customerUid, creditParts).catch(() => {});
         }
       }
 

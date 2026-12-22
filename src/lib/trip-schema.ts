@@ -74,6 +74,9 @@ export const aiTripSchema = z.object({
 
 export type AiTrip = z.infer<typeof aiTripSchema>;
 
+/** A trip needs a cover and at least this many photos in total before it can be published. */
+export const MIN_TRIP_PHOTOS = 5;
+
 const str = z.string().trim();
 const strList = z.array(str.min(1)).default([]);
 

@@ -21,6 +21,8 @@ import { PackageCard } from "@/components/packages/PackageCard";
 import { BookingSidebar } from "@/components/packages/BookingSidebar";
 import { ItineraryAccordion } from "@/components/packages/ItineraryAccordion";
 import { getItineraryDays, type TravelPackage } from "@/lib/data";
+import { ReviewsSection } from "@/components/reviews/ReviewsSection";
+import type { ReviewDoc } from "@/lib/reviews";
 
 /**
  * The trip page body. Used by the public trip page and the admin live preview,
@@ -29,9 +31,11 @@ import { getItineraryDays, type TravelPackage } from "@/lib/data";
 export function PackageDetailView({
   pkg,
   related = [],
+  reviews = [],
 }: {
   pkg: TravelPackage;
   related?: TravelPackage[];
+  reviews?: ReviewDoc[];
 }) {
   const days = getItineraryDays(pkg);
   const facts = [
@@ -156,6 +160,32 @@ export function PackageDetailView({
             </section>
           )}
 
+          {/* Map */}
+          {(pkg.location || pkg.state) && (
+            <section>
+              <h3 className="flex items-center gap-2 font-heading text-lg font-bold">
+                <MapPin size={19} /> Where it is
+              </h3>
+              <div className="mt-3 overflow-hidden rounded-2xl border border-foreground/10">
+                <iframe
+                  title={`Map of ${pkg.location || pkg.title}`}
+                  src={`https://www.google.com/maps?q=${encodeURIComponent([pkg.location, pkg.state, "India"].filter(Boolean).join(", "))}&output=embed`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="h-72 w-full border-0"
+                />
+              </div>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([pkg.location, pkg.state].filter(Boolean).join(", "))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-block text-sm font-medium text-royal-light hover:underline"
+              >
+                Open in Google Maps
+              </a>
+            </section>
+          )}
+
           {/* Pickup points */}
           {pkg.pickupLocations.length > 0 && (
             <section>
@@ -252,6 +282,8 @@ export function PackageDetailView({
               </ul>
             </section>
           )}
+
+          <ReviewsSection reviews={reviews} rating={pkg.rating} count={pkg.reviewCount} />
 
           {/* Sources */}
           {pkg.sources && pkg.sources.length > 0 && (

@@ -18,7 +18,8 @@ export function couponDiscount(kind: CouponKind, value: number, subtotal: number
 export const normalizeCode = (input: string) => input.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** "BTT7K3M9Q" -> "BTT-7K3M9Q" */
-export const prettyCode = (code: string) => (code.startsWith("BTT") ? `BTT-${code.slice(3)}` : code);
+export const prettyCode = (code: string) =>
+  code.startsWith("BTT") || code.startsWith("REF") ? `${code.slice(0, 3)}-${code.slice(3)}` : code;
 
 export const couponLabel = (kind: CouponKind, value: number) =>
   kind === "percent" ? `${value}% off` : `₹${value.toLocaleString("en-IN")} off`;

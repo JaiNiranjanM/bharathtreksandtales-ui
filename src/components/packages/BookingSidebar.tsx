@@ -211,7 +211,7 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
                 setCouponInfo(null);
                 setCouponMsg("");
               }}
-              placeholder="BTT-XXXXXX"
+              placeholder="BTT-XXXXXX or REF-XXXXXX"
               className="w-full bg-transparent text-sm focus:outline-none"
             />
           </div>
@@ -344,6 +344,13 @@ export function BookingSidebar({ pkg }: { pkg: TravelPackage }) {
           <FileDown size={16} /> Download Itinerary
         </a>
       </div>
+
+      <Link
+        href={`/private-trips?trip=${encodeURIComponent(pkg.title)}`}
+        className="mt-3 block text-center text-xs font-medium text-royal-light hover:underline"
+      >
+        Going as a private group? Plan a custom trip
+      </Link>
 
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs opacity-60">
         <ShieldCheck size={13} /> Secure payments via UPI, Cards & Netbanking

@@ -11,6 +11,7 @@ interface AppState {
   setCategory: (id: CategoryId | null) => void;
   enterSite: () => void;
   toggleWishlist: (packageId: string) => void;
+  setWishlist: (ids: string[]) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -21,6 +22,7 @@ export const useAppStore = create<AppState>()(
       wishlist: [],
       setCategory: (id) => set({ selectedCategory: id }),
       enterSite: () => set({ hasEnteredSite: true }),
+      setWishlist: (ids) => set({ wishlist: ids }),
       toggleWishlist: (packageId) => {
         const wishlist = get().wishlist;
         set({
