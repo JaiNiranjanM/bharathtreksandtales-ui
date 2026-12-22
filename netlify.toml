@@ -9,3 +9,13 @@
   # The check that still flagged the key is Netlify's "smart detection", which guesses at secrets by their shape.
   # Turning it off keeps the exact-match scan of your real secret values (private key, R2 secret, API keys).
   SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
+
+# Starting an AI trip page takes 1-3 minutes of background work, which Netlify's function time limit cuts off.
+# This one route is handled by the same app deployed on Vercel (which allows the 5-minute limit set in the route),
+# the same way suvaigo-ui forwards its API. The browser still talks to this site, so the admin login cookie works.
+# Everything else, including the progress check while a trip is being written, stays on Netlify.
+[[redirects]]
+  from   = "/api/admin/trips"
+  to     = "https://bharathtreksandtalesproduction.vercel.app/api/admin/trips"
+  status = 200
+  force  = true
