@@ -593,7 +593,8 @@ export function formatDepartureDate(iso: string) {
 
 /** Upcoming departure labels for a trip: its own future dates, or the legacy shared list. */
 export function getDepartureLabels(pkg: TravelPackage): string[] {
-  if (pkg.departures && pkg.departures.length > 0) {
+  // Trips made in the admin always have their own list (possibly empty); only the old sample trips use the shared one.
+  if (pkg.departures) {
     const today = new Date().toISOString().slice(0, 10);
     return pkg.departures.filter((d) => d >= today).sort().map(formatDepartureDate);
   }
@@ -605,7 +606,7 @@ export function getDepartureLabels(pkg: TravelPackage): string[] {
  * Older sample trips only have shared example labels, so their `iso` is null and they cannot take online bookings.
  */
 export function getDepartureOptions(pkg: TravelPackage): { label: string; iso: string | null }[] {
-  if (pkg.departures && pkg.departures.length > 0) {
+  if (pkg.departures) {
     const today = new Date().toISOString().slice(0, 10);
     return pkg.departures
       .filter((d) => d >= today)

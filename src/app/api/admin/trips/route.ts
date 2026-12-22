@@ -40,6 +40,9 @@ export async function POST(request: Request) {
 
   const now = Date.now();
   const departures = input.departures.filter((d) => ISO_DATE.test(d));
+  if (!input.recurring && departures.length > 1) {
+    return NextResponse.json({ error: "A one-time trip has one date. Choose \"Recurring\" to add several dates." }, { status: 400 });
+  }
   const draft: Omit<TripDoc, "id"> = {
     status: "generating",
     rating: 0,
@@ -52,6 +55,7 @@ export async function POST(request: Request) {
     discountPrice: input.discountPrice || input.price,
     seatsLeft: input.seatsLeft,
     departures,
+    recurring: input.recurring,
     source: { pastedText: input.pastedText, files: input.files, notes: input.notes },
   };
   await ref.set(draft);
@@ -64,6 +68,9 @@ export async function POST(request: Request) {
 ${input.notes}` : ""}`
     : input.notes;
 
+  // If the admin pressed Stop while the AI was working, its result is thrown away instead of overwriting that.
+  const stillWaiting = async () => (await ref.get()).get("status") === "generating";
+
   after(async () => {
     try {
       const ai = await generateTripFromItinerary({
@@ -72,6 +79,7 @@ ${input.notes}` : ""}`
         notes: aiNotes,
         research: input.research,
       });
+      if (!(await stillWaiting())) return;
       const { priceFromItinerary, departureDatesFromItinerary, ...content } = ai;
       const price = input.price || priceFromItinerary || 0;
       const itineraryDays = content.itineraryDays.map((d) => ({ ...d, schedule: [] }));
@@ -86,13 +94,14 @@ ${input.notes}` : ""}`
         discountPrice: input.discountPrice || price,
         departures: departures.length
           ? departures
-          : departureDatesFromItinerary.filter((d) => ISO_DATE.test(d)),
+          : departureDatesFromItinerary.filter((d) => ISO_DATE.test(d)).slice(0, input.recurring ? undefined : 1),
         guideIncluded: true,
         status: "draft",
         updatedAt: Date.now(),
       });
     } catch (err) {
       console.error("Trip generation failed", err);
+      if (!(await stillWaiting())) return;
       await ref.update({
         status: "failed",
         error: err instanceof Error ? err.message : "Generation failed",

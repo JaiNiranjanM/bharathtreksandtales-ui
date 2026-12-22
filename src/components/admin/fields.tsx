@@ -224,8 +224,39 @@ export function DayItineraryEditor({
   );
 }
 
-export function DateListEditor({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+export function DateListEditor({
+  value,
+  onChange,
+  single = false,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  /** One-time trip: exactly one date, picked in the box with nothing else to press. */
+  single?: boolean;
+}) {
   const ref = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState("");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+  if (single) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="date"
+          min={today}
+          value={value[0] ?? ""}
+          onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}
+          className={cn(inputClass, "w-auto")}
+        />
+        {value[0] && (
+          <button type="button" onClick={() => onChange([])} className="text-xs opacity-60 hover:opacity-100 cursor-pointer">
+            Clear
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex flex-wrap gap-2">
@@ -253,12 +284,15 @@ export function DateListEditor({ value, onChange }: { value: string[]; onChange:
         {value.length === 0 && <span className="text-xs opacity-50">No dates added</span>}
       </div>
       <div className="mt-2 flex gap-2">
-        <input ref={ref} type="date" className={cn(inputClass, "w-auto")} />
+        <input ref={ref} type="date" min={today} className={cn(inputClass, "w-auto")} />
         <button
           type="button"
           onClick={() => {
             const v = ref.current?.value;
-            if (v && !value.includes(v)) onChange([...value, v]);
+            if (!v) return setNote("Pick a date first, then press Add date.");
+            if (v < today) return setNote("That date has already passed.");
+            setNote("");
+            if (!value.includes(v)) onChange([...value, v]);
             if (ref.current) ref.current.value = "";
           }}
           className="flex items-center gap-1 rounded-lg border border-foreground/15 px-3 text-xs font-medium hover:bg-foreground/5 cursor-pointer"
@@ -266,6 +300,7 @@ export function DateListEditor({ value, onChange }: { value: string[]; onChange:
           <Plus size={14} /> Add date
         </button>
       </div>
+      {note && <p className="mt-1 text-xs text-saffron">{note}</p>}
     </div>
   );
 }

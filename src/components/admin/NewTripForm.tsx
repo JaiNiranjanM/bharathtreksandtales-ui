@@ -22,6 +22,7 @@ export function NewTripForm() {
   const [discountPrice, setDiscountPrice] = useState("");
   const [seats, setSeats] = useState("20");
   const [departures, setDepartures] = useState<string[]>([]);
+  const [recurring, setRecurring] = useState(false);
   const [tripTypes, setTripTypes] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [research, setResearch] = useState(true);
@@ -71,6 +72,7 @@ export function NewTripForm() {
           discountPrice: Number(discountPrice) || 0,
           seatsLeft: Number(seats) || 0,
           departures,
+          recurring,
           categories: tripTypes,
           notes,
           research,
@@ -190,8 +192,35 @@ export function NewTripForm() {
             <input type="number" min={0} value={seats} onChange={(e) => setSeats(e.target.value)} className={inputClass} />
           </Field>
         </div>
-        <Field label="Departure dates" hint="Leave empty to use dates found in the itinerary.">
-          <DateListEditor value={departures} onChange={setDepartures} />
+        <Field label="Trip schedule">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                [false, "One-time trip", "one date"],
+                [true, "Recurring trip", "several dates"],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setRecurring(value);
+                  if (!value) setDepartures((d) => [...d].sort().slice(0, 1));
+                }}
+                className={`rounded-lg border px-3 py-2 text-left text-xs font-medium cursor-pointer ${
+                  recurring === value ? "border-royal bg-royal text-white" : "border-foreground/15 hover:bg-foreground/5"
+                }`}
+              >
+                {label} <span className="opacity-70">({hint})</span>
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field
+          label={recurring ? "Departure dates" : "Trip date"}
+          hint={recurring ? "Add every date this trip runs, then press Add date. Leave empty to use dates found in the itinerary." : "Leave empty to use the date found in the itinerary."}
+        >
+          <DateListEditor value={departures} onChange={setDepartures} single={!recurring} />
         </Field>
       </Section>
 
