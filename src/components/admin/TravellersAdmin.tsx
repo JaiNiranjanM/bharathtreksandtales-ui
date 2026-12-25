@@ -7,11 +7,18 @@ import { Button } from "@/components/ui/button";
 import { SOURCE_LABEL, type TravellerDoc } from "@/lib/captain/core";
 import { api } from "@/lib/captain/client";
 import { CSV_TEMPLATE, travellersFromCsv, type CsvImportResult } from "@/lib/captain/csv";
+import { ID_TYPES } from "@/lib/captain/docs";
+import { DocUpload } from "@/components/registration/DocUpload";
 import { cn } from "@/lib/utils";
 import { Field, Section, inputClass } from "./fields";
 
-const EMPTY = { name: "", phone: "", age: "", gender: "", pickupPoint: "", emergencyName: "", emergencyPhone: "", medicalNotes: "", notes: "" };
-type Values = typeof EMPTY;
+const EMPTY = {
+  name: "", phone: "", age: "", gender: "", pickupPoint: "", emergencyName: "", emergencyPhone: "", medicalNotes: "", notes: "",
+  idProofType: "Aadhaar", advanceAmount: "",
+};
+type Values = typeof EMPTY & { idProofKey?: string; photoKey?: string; advanceProofKey?: string };
+
+const docLink = (key: string) => `/api/admin/traveller-docs?key=${encodeURIComponent(key)}`;
 
 /** A WhatsApp message that reminds a traveller of the trip and gives them the captain's number. */
 function reminderLink(
@@ -27,9 +34,10 @@ function reminderLink(
   return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
 }
 
-const toPayload = (v: Values) => ({
+const toPayload = ({ advanceAmount, ...v }: Values) => ({
   ...v,
   age: v.age.trim() === "" ? null : Number(v.age),
+  ...(advanceAmount.trim() !== "" ? { advanceAmount: Number(advanceAmount) } : {}),
 });
 
 /** The traveller list for a batch: add, edit, delete, or import from a CSV file. */
@@ -231,6 +239,42 @@ export function TravellersAdmin({
               <input value={editing.values.emergencyPhone} onChange={set("emergencyPhone")} className={inputClass} />
             </Field>
           </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="ID proof type">
+              <select value={editing.values.idProofType} onChange={(e) => setEditing((cur) => (cur ? { ...cur, values: { ...cur.values, idProofType: e.target.value } } : cur))} className={inputClass}>
+                {ID_TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </Field>
+            <DocUpload
+              kind="id"
+              label="ID proof (Aadhaar, PAN, passport…)"
+              hint="Photo or PDF, up to 5 MB. Private to BTT."
+              value={editing.values.idProofKey}
+              onChange={(k) => setEditing((cur) => (cur ? { ...cur, values: { ...cur.values, idProofKey: k } } : cur))}
+            />
+            <DocUpload
+              kind="photo"
+              label="Passport-size photo"
+              hint="A clean, clear photo of the face."
+              value={editing.values.photoKey}
+              onChange={(k) => setEditing((cur) => (cur ? { ...cur, values: { ...cur.values, photoKey: k } } : cur))}
+            />
+            <div className="space-y-4">
+              <Field label="Advance paid (₹)" hint="Money received outside the website, such as cash or UPI.">
+                <input type="number" min={0} value={editing.values.advanceAmount} onChange={set("advanceAmount")} className={inputClass} />
+              </Field>
+              {editing.values.advanceAmount.trim() !== "" && (
+                <DocUpload
+                  kind="advance"
+                  label="Payment screenshot (optional)"
+                  value={editing.values.advanceProofKey}
+                  onChange={(k) => setEditing((cur) => (cur ? { ...cur, values: { ...cur.values, advanceProofKey: k } } : cur))}
+                />
+              )}
+            </div>
+          </div>
           <Field label="Medical notes" hint="Allergies, conditions, medicines. Visible to the captain.">
             <textarea rows={2} value={editing.values.medicalNotes} onChange={set("medicalNotes")} className={inputClass} />
           </Field>
@@ -292,6 +336,26 @@ export function TravellersAdmin({
                           Remind
                         </a>
                       )}
+                      {t.advanceAmount ? (
+                        <span className="rounded-full bg-royal/10 px-2 py-0.5 font-semibold text-royal-light">Advance ₹{t.advanceAmount}</span>
+                      ) : null}
+                      {[
+                        t.idProofKey && { label: t.idProofType || "ID", key: t.idProofKey },
+                        t.photoKey && { label: "Photo", key: t.photoKey },
+                        t.advanceProofKey && { label: "Payment proof", key: t.advanceProofKey },
+                      ]
+                        .filter((d): d is { label: string; key: string } => Boolean(d))
+                        .map((d) => (
+                          <a
+                            key={d.key}
+                            href={docLink(d.key)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-full border border-foreground/20 px-2 py-0.5 font-semibold hover:bg-foreground/5"
+                          >
+                            {d.label}
+                          </a>
+                        ))}
                       {t.addOns?.map((a) => (
                         <span key={a} className="rounded-full bg-royal/10 px-2 py-0.5 font-semibold text-royal-light">
                           {a}
@@ -331,7 +395,13 @@ export function TravellersAdmin({
                       onClick={() =>
                         setEditing({
                           id: t.id,
-                          values: { ...EMPTY, ...t, age: t.age === null ? "" : String(t.age) },
+                          values: {
+                            ...EMPTY,
+                            ...t,
+                            age: t.age === null ? "" : String(t.age),
+                            idProofType: t.idProofType || "Aadhaar",
+                            advanceAmount: t.advanceAmount == null ? "" : String(t.advanceAmount),
+                          },
                         })
                       }
                       aria-label={`Edit ${t.name}`}

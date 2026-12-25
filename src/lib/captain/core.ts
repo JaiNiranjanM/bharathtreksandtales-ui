@@ -109,6 +109,12 @@ export interface TravellerDoc {
   emergencyPhone: string;
   medicalNotes: string;
   notes: string;
+  /** Private files in the R2 private bucket; opened by BTT only through signed links. */
+  idProofType?: string;
+  idProofKey?: string;
+  photoKey?: string;
+  advanceAmount?: number;
+  advanceProofKey?: string;
   createdAt: number;
 }
 

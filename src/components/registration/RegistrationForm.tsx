@@ -5,6 +5,8 @@ import { CheckCircle2, Loader2, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/captain/client";
 import { MAX_PEOPLE_PER_SUBMISSION } from "@/lib/captain/schemas";
+import { ID_TYPES } from "@/lib/captain/docs";
+import { DocUpload } from "./DocUpload";
 import { PaymentPanel, type PaymentSessionInfo } from "@/components/payments/PaymentPanel";
 
 const EMPTY_PERSON = {
@@ -17,8 +19,10 @@ const EMPTY_PERSON = {
   emergencyPhone: "",
   medicalNotes: "",
   notes: "",
+  idProofType: "Aadhaar",
+  advanceAmount: "",
 };
-type Person = typeof EMPTY_PERSON;
+type Person = typeof EMPTY_PERSON & { idProofKey?: string; photoKey?: string; advanceProofKey?: string };
 
 const input =
   "w-full rounded-lg border border-foreground/20 bg-transparent px-3 py-2.5 text-sm focus:border-royal-light focus:outline-none";
@@ -72,18 +76,27 @@ export function RegistrationForm({
   const [done, setDone] = useState<{ ref: string; added: number; duplicates: number; payment?: PaymentSessionInfo | null } | null>(null);
   const [paid, setPaid] = useState(false);
 
-  const setPerson = (i: number, key: keyof Person, value: string) =>
+  const setPerson = (i: number, key: keyof Person, value: string | undefined) =>
     setPeople((cur) => cur.map((p, j) => (j === i ? { ...p, [key]: value } : p)));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const missing = people.findIndex((p) => !p.idProofKey || !p.photoKey);
+    if (missing >= 0) {
+      setError(`Please upload an ID proof and a clear photo for ${people.length > 1 || withContact ? `traveller ${missing + 1}` : "yourself"}.`);
+      return;
+    }
     setBusy(true);
     try {
       const payload = {
         ...extra,
         ...(withContact ? { contact: contact } : {}),
-        travellers: people.map((p) => ({ ...p, age: p.age.trim() === "" ? null : Number(p.age) })),
+        travellers: people.map(({ advanceAmount, ...p }) => ({
+          ...p,
+          age: p.age.trim() === "" ? null : Number(p.age),
+          ...(advanceAmount.trim() !== "" ? { advanceAmount: Number(advanceAmount) } : {}),
+        })),
         consent,
         website,
       };
@@ -231,6 +244,44 @@ export function RegistrationForm({
           <F label="Medical conditions or allergies" hint="Anything the trip captain should know in an emergency. Leave blank if none.">
             <textarea rows={2} className={input} value={p.medicalNotes} onChange={(e) => setPerson(i, "medicalNotes", e.target.value)} />
           </F>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <F label="ID proof type">
+              <select className={input} value={p.idProofType} onChange={(e) => setPerson(i, "idProofType", e.target.value)}>
+                {ID_TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </F>
+            <DocUpload
+              kind="id"
+              label="ID proof (Aadhaar, PAN, passport…)"
+              required
+              hint="A clear photo or PDF, up to 5 MB. Kept private; only BTT can see it."
+              value={p.idProofKey}
+              onChange={(k) => setPerson(i, "idProofKey", k)}
+            />
+            <DocUpload
+              kind="photo"
+              label="Passport-size photo"
+              required
+              hint="A clean, clear photo of the face. JPG, PNG or WebP."
+              value={p.photoKey}
+              onChange={(k) => setPerson(i, "photoKey", k)}
+            />
+            <div className="space-y-4">
+              <F label="Advance paid to BTT (₹, optional)" hint="If you have already paid an advance by UPI or bank transfer.">
+                <input type="number" inputMode="numeric" min={0} className={input} value={p.advanceAmount} onChange={(e) => setPerson(i, "advanceAmount", e.target.value)} />
+              </F>
+              {p.advanceAmount.trim() !== "" && (
+                <DocUpload
+                  kind="advance"
+                  label="Payment screenshot (optional)"
+                  value={p.advanceProofKey}
+                  onChange={(k) => setPerson(i, "advanceProofKey", k)}
+                />
+              )}
+            </div>
+          </div>
           <F label="Anything else (optional)" hint="Food preference, seat request, and so on.">
             <textarea rows={2} className={input} value={p.notes} onChange={(e) => setPerson(i, "notes", e.target.value)} />
           </F>
