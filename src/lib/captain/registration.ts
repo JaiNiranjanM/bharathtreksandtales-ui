@@ -4,6 +4,8 @@ import { adminDb } from "../firebase/admin";
 import type { TripDoc } from "../trip-doc";
 import { addDays, type BatchDoc, type TravellerSource } from "./core";
 import { MAX_TRAVELLERS_PER_BATCH, type TravellerInput } from "./schemas";
+import { CONSENT_SECTIONS, CONSENT_VERSION } from "../consent";
+import { saveContacts } from "../contacts";
 import { asBatch, batchRef, findBatchForTripDate, getBatch } from "./store";
 
 /** A problem with a registration that is safe to show to the person registering. */
@@ -39,13 +41,16 @@ export async function registerTravellers(
     travellers: TravellerInput[];
     /** Names of the add-ons the booking includes, shown to BTT next to each traveller. */
     addOns?: string[];
+    /** The typed signature that agreed to the consent for everyone in this submission. */
+    signature: { name: string; relationship: string };
+    ip: string;
   }
 ): Promise<RegistrationResult> {
   const ref = batchRef(batchId);
   const col = ref.collection("travellers");
   const submissionId = randomBytes(9).toString("hex");
 
-  return adminDb().runTransaction(async (tx) => {
+  const result = await adminDb().runTransaction(async (tx) => {
     const batchSnap = await tx.get(ref);
     if (!batchSnap.exists) throw new RegistrationError("This trip could not be found. Please contact BTT.");
     const batch = asBatch(batchSnap);
@@ -81,8 +86,11 @@ export async function registerTravellers(
 
     if (fresh.length > 0) {
       const now = Date.now();
+      const people: { id: string; name: string }[] = [];
       for (const t of fresh) {
-        tx.set(col.doc(), {
+        const doc = col.doc();
+        people.push({ id: doc.id, name: t.name });
+        tx.set(doc, {
           ...t,
           source: input.source,
           status: "pending",
@@ -94,6 +102,16 @@ export async function registerTravellers(
           createdAt: now,
         });
       }
+      // The signed consent is kept apart from the travellers, so editing a traveller later never changes it.
+      tx.set(ref.collection("consents").doc(submissionId), {
+        version: CONSENT_VERSION,
+        text: JSON.stringify(CONSENT_SECTIONS),
+        signerName: input.signature.name,
+        relationship: input.signature.relationship,
+        ip: input.ip,
+        signedAt: now,
+        travellers: people,
+      });
       const pendingBefore = existing.docs.filter((d) => d.get("status") === "pending").length;
       tx.update(ref, { travellerCount: taken + fresh.length, pendingCount: pendingBefore + fresh.length });
     }
@@ -106,6 +124,17 @@ export async function registerTravellers(
       seatsLeft: batch.capacity === null ? null : Math.max(0, batch.capacity - taken - fresh.length),
     };
   });
+
+  // Keep the people in BTT's permanent contact list for future trips and updates.
+  if (result.added > 0) {
+    const batch = await getBatch(batchId);
+    await saveContacts(
+      [{ name: input.contact.name, phone: input.contact.phone, email: input.contact.email }, ...input.travellers.map((t) => ({ name: t.name, phone: t.phone }))],
+      batch?.tripTitle ?? "",
+      input.source
+    );
+  }
+  return result;
 }
 
 /** The batch for a trip date: BTT's own if one exists, otherwise a new one (no captain yet) made on the first booking. */

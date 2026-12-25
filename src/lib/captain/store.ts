@@ -4,6 +4,8 @@ import { deletePrefix, signedReadUrl } from "../storage/r2";
 import type {
   AdvanceDoc,
   BatchDoc,
+  BookingDoc,
+  PlanNoteDoc,
   CaptainDoc,
   ExpenseDoc,
   ExpenseView,
@@ -106,6 +108,7 @@ export async function listTravellers(batchId: string, opts: { onlyConfirmed?: bo
       delete rest.idProofKey;
       delete rest.photoKey;
       delete rest.advanceProofKey;
+      delete rest.consentSecret;
       return rest;
     })
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
@@ -114,6 +117,22 @@ export async function listTravellers(batchId: string, opts: { onlyConfirmed?: bo
 export async function listAdvances(batchId: string): Promise<AdvanceDoc[]> {
   const snap = await batchRef(batchId).collection("advances").get();
   return snap.docs.map((d) => withId<AdvanceDoc>(d)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+}
+
+export async function listBookings(batchId: string): Promise<BookingDoc[]> {
+  const snap = await batchRef(batchId).collection("bookings").get();
+  return snap.docs.map((d) => withId<BookingDoc>(d)).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** Ids of the registrations that have a signed consent on file (they match a traveller's submissionId). */
+export async function listConsentIds(batchId: string): Promise<string[]> {
+  const snap = await batchRef(batchId).collection("consents").select().get();
+  return snap.docs.map((d) => d.id);
+}
+
+export async function listPlanNotes(batchId: string): Promise<PlanNoteDoc[]> {
+  const snap = await batchRef(batchId).collection("planNotes").get();
+  return snap.docs.map((d) => withId<PlanNoteDoc>(d)).sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function listSettlements(batchId: string): Promise<SettlementDoc[]> {

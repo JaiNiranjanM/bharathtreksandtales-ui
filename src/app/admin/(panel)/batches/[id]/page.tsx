@@ -7,7 +7,10 @@ import { computeAccess, prettyDate } from "@/lib/captain/core";
 import {
   getBatch,
   listAdvances,
+  listBookings,
   listCaptains,
+  listConsentIds,
+  listPlanNotes,
   listExpenses,
   listSettlements,
   listTravellers,
@@ -15,6 +18,7 @@ import {
 import { BatchControls } from "@/components/admin/BatchControls";
 import { BatchJoinLink } from "@/components/admin/BatchJoinLink";
 import { BatchForm } from "@/components/admin/BatchForm";
+import { PlanningAdmin } from "@/components/admin/PlanningAdmin";
 import { MoneyAdmin } from "@/components/admin/MoneyAdmin";
 import { TravellersAdmin } from "@/components/admin/TravellersAdmin";
 
@@ -26,12 +30,15 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
   const batch = await getBatch(id);
   if (!batch) notFound();
 
-  const [captains, travellers, advances, expenses, settlements] = await Promise.all([
+  const [captains, travellers, advances, expenses, settlements, bookings, planNotes, consentIds] = await Promise.all([
     listCaptains(),
     listTravellers(id),
     listAdvances(id),
     listExpenses(id),
     listSettlements(id),
+    listBookings(id),
+    listPlanNotes(id),
+    listConsentIds(id),
   ]);
   const access = computeAccess(batch);
   // The site's own address, so the registration link can be copied in full.
@@ -64,11 +71,12 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
         </p>
       </div>
 
-      <BatchControls batch={batch} state={access.state} pendingClaims={expenses.filter((e) => e.status === "pending").length} />
+      <BatchControls batch={batch} hasTravellers={travellers.length > 0} state={access.state} pendingClaims={expenses.filter((e) => e.status === "pending").length} />
       <BatchJoinLink batch={batch} origin={origin} />
       <TravellersAdmin
         batchId={id}
         travellers={travellers}
+        consentIds={consentIds}
         reminder={{
           trip: batch.tripTitle,
           date: prettyDate(batch.startDate),
@@ -76,6 +84,7 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
           meet: "",
         }}
       />
+      <PlanningAdmin batchId={id} bookings={bookings} notes={planNotes} />
       <MoneyAdmin batchId={id} advances={advances} expenses={expenses} settlements={settlements} />
 
       <div>

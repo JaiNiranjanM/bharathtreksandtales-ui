@@ -7,6 +7,7 @@ import { api } from "@/lib/captain/client";
 import { MAX_PEOPLE_PER_SUBMISSION } from "@/lib/captain/schemas";
 import { ID_TYPES } from "@/lib/captain/docs";
 import { DocUpload } from "./DocUpload";
+import { ConsentDialog } from "./ConsentDialog";
 import { PaymentPanel, type PaymentSessionInfo } from "@/components/payments/PaymentPanel";
 
 const EMPTY_PERSON = {
@@ -27,10 +28,13 @@ type Person = typeof EMPTY_PERSON & { idProofKey?: string; photoKey?: string; ad
 const input =
   "w-full rounded-lg border border-foreground/20 bg-transparent px-3 py-2.5 text-sm focus:border-royal-light focus:outline-none";
 
-function F({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function F({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-xs font-semibold uppercase tracking-wide opacity-60">{label}</span>
+      <span className="block text-xs font-semibold uppercase tracking-wide opacity-60">
+        {label}
+        {required && <span className="text-saffron"> *</span>}
+      </span>
       <div className="mt-1.5">{children}</div>
       {hint && <span className="mt-1 block text-xs opacity-50">{hint}</span>}
     </label>
@@ -70,11 +74,25 @@ export function RegistrationForm({
     Array.from({ length: Math.min(Math.max(initialPeople, 1), limit) }, () => ({ ...EMPTY_PERSON }))
   );
   const [consent, setConsent] = useState(false);
+  const [showConsent, setShowConsent] = useState(false);
+  const [signName, setSignName] = useState("");
+  const [relationship, setRelationship] = useState("");
   const [website, setWebsite] = useState(""); // honeypot: hidden from people, filled in by bots
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ ref: string; added: number; duplicates: number; payment?: PaymentSessionInfo | null } | null>(null);
   const [paid, setPaid] = useState(false);
+
+  const filled = (v: string) => v.trim() !== "";
+  const complete =
+    signName.trim().length >= 2 &&
+    (!withContact || (filled(contact.name) && filled(contact.phone))) &&
+    people.every(
+      (p) =>
+        filled(p.name) && filled(p.age) && filled(p.gender) && filled(p.phone) && filled(p.pickupPoint) &&
+        filled(p.emergencyName) && filled(p.emergencyPhone) && filled(p.medicalNotes) && filled(p.advanceAmount) &&
+        Number(p.advanceAmount) >= 0 && Boolean(p.idProofKey) && Boolean(p.photoKey)
+    );
 
   const setPerson = (i: number, key: keyof Person, value: string | undefined) =>
     setPeople((cur) => cur.map((p, j) => (j === i ? { ...p, [key]: value } : p)));
@@ -98,6 +116,7 @@ export function RegistrationForm({
           ...(advanceAmount.trim() !== "" ? { advanceAmount: Number(advanceAmount) } : {}),
         })),
         consent,
+        signature: { name: signName, relationship },
         website,
       };
       setDone(await api<{ ref: string; added: number; duplicates: number; payment?: PaymentSessionInfo | null }>(endpoint, "POST", payload));
@@ -161,10 +180,10 @@ export function RegistrationForm({
         <section className="space-y-4 rounded-2xl border border-foreground/10 bg-surface p-5">
           <h2 className="font-heading text-lg font-bold">Who is booking?</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <F label="Your name">
+            <F label="Your name" required>
               <input required className={input} autoComplete="name" value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} />
             </F>
-            <F label="Phone">
+            <F label="Phone" required>
               <input required type="tel" inputMode="tel" className={input} autoComplete="tel" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} />
             </F>
             <F label="Email (optional)">
@@ -203,15 +222,15 @@ export function RegistrationForm({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <F label="Full name">
+            <F label="Full name" required>
               <input required className={input} value={p.name} onChange={(e) => setPerson(i, "name", e.target.value)} />
             </F>
             <div className="grid grid-cols-2 gap-4">
-              <F label="Age">
+              <F label="Age" required>
                 <input required type="number" inputMode="numeric" min={0} max={120} className={input} value={p.age} onChange={(e) => setPerson(i, "age", e.target.value)} />
               </F>
-              <F label="Gender">
-                <select className={input} value={p.gender} onChange={(e) => setPerson(i, "gender", e.target.value)}>
+              <F label="Gender" required>
+                <select required className={input} value={p.gender} onChange={(e) => setPerson(i, "gender", e.target.value)}>
                   <option value="">Select</option>
                   <option>Female</option>
                   <option>Male</option>
@@ -219,30 +238,30 @@ export function RegistrationForm({
                 </select>
               </F>
             </div>
-            <F label={`Phone${!withContact && i === 0 ? "" : " (optional)"}`}>
-              <input required={!withContact && i === 0} type="tel" inputMode="tel" className={input} value={p.phone} onChange={(e) => setPerson(i, "phone", e.target.value)} />
+            <F label="Phone" required>
+              <input required type="tel" inputMode="tel" className={input} value={p.phone} onChange={(e) => setPerson(i, "phone", e.target.value)} />
             </F>
-            <F label="Pickup point">
+            <F label="Pickup point" required>
               {pickupOptions.length > 0 ? (
-                <select className={input} value={p.pickupPoint} onChange={(e) => setPerson(i, "pickupPoint", e.target.value)}>
+                <select required className={input} value={p.pickupPoint} onChange={(e) => setPerson(i, "pickupPoint", e.target.value)}>
                   <option value="">Select</option>
                   {pickupOptions.map((o) => (
                     <option key={o}>{o}</option>
                   ))}
                 </select>
               ) : (
-                <input className={input} value={p.pickupPoint} onChange={(e) => setPerson(i, "pickupPoint", e.target.value)} />
+                <input required className={input} value={p.pickupPoint} onChange={(e) => setPerson(i, "pickupPoint", e.target.value)} />
               )}
             </F>
-            <F label="Emergency contact name">
-              <input className={input} value={p.emergencyName} onChange={(e) => setPerson(i, "emergencyName", e.target.value)} />
+            <F label="Emergency contact name" required>
+              <input required className={input} value={p.emergencyName} onChange={(e) => setPerson(i, "emergencyName", e.target.value)} />
             </F>
-            <F label="Emergency contact phone">
-              <input type="tel" inputMode="tel" className={input} value={p.emergencyPhone} onChange={(e) => setPerson(i, "emergencyPhone", e.target.value)} />
+            <F label="Emergency contact phone" required>
+              <input required type="tel" inputMode="tel" className={input} value={p.emergencyPhone} onChange={(e) => setPerson(i, "emergencyPhone", e.target.value)} />
             </F>
           </div>
-          <F label="Medical conditions or allergies" hint="Anything the trip captain should know in an emergency. Leave blank if none.">
-            <textarea rows={2} className={input} value={p.medicalNotes} onChange={(e) => setPerson(i, "medicalNotes", e.target.value)} />
+          <F label="Medical conditions or allergies" required hint="Anything the trip captain should know in an emergency. Write None if there is nothing.">
+            <textarea required rows={2} className={input} value={p.medicalNotes} onChange={(e) => setPerson(i, "medicalNotes", e.target.value)} />
           </F>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <F label="ID proof type">
@@ -269,10 +288,10 @@ export function RegistrationForm({
               onChange={(k) => setPerson(i, "photoKey", k)}
             />
             <div className="space-y-4">
-              <F label="Advance paid to BTT (₹, optional)" hint="If you have already paid an advance by UPI or bank transfer.">
-                <input type="number" inputMode="numeric" min={0} className={input} value={p.advanceAmount} onChange={(e) => setPerson(i, "advanceAmount", e.target.value)} />
+              <F label="Advance paid to BTT (₹) - fill zero if unpaid" required hint="The advance you have already paid by UPI or bank transfer.">
+                <input required type="number" inputMode="numeric" min={0} className={input} value={p.advanceAmount} onChange={(e) => setPerson(i, "advanceAmount", e.target.value)} />
               </F>
-              {p.advanceAmount.trim() !== "" && (
+              {Number(p.advanceAmount) > 0 && (
                 <DocUpload
                   kind="advance"
                   label="Payment screenshot (optional)"
@@ -303,18 +322,49 @@ export function RegistrationForm({
           If anyone travelling is <strong>under 18</strong>, a parent or guardian must fill in this form for them.
         </p>
         <label className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+          {/* The box can only be ticked by reading and agreeing in the popup; clicking it when ticked clears it. */}
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => (e.target.checked ? setShowConsent(true) : setConsent(false))}
+            className="mt-1 h-4 w-4 shrink-0"
+          />
           <span className="opacity-90">
             I agree that Bharath Treks &amp; Tales and the trip captain may use these details, including emergency contact and medical
             information, to run this trip safely. They are not shared with anyone else.
           </span>
         </label>
+        <p className="pl-7">
+          <button type="button" onClick={() => setShowConsent(true)} className="cursor-pointer font-semibold text-royal-light underline">
+            Read the full Participant Consent &amp; Declaration
+          </button>{" "}
+          <span className="opacity-60">(you must read it and agree to continue)</span>
+        </p>
+        {consent && (
+          <div className="grid grid-cols-1 gap-4 pl-7 sm:grid-cols-2">
+            <F label="Sign: type your full name" required hint={people.length > 1 ? "You are signing the consent for everyone listed above." : undefined}>
+              <input required className={input} autoComplete="name" value={signName} onChange={(e) => setSignName(e.target.value)} />
+            </F>
+            <F label="Relationship (only if signing for a child under 18)" hint="For example: Father, Mother, Guardian.">
+              <input className={input} value={relationship} onChange={(e) => setRelationship(e.target.value)} />
+            </F>
+          </div>
+        )}
       </div>
 
       {error && <p className="rounded-xl bg-saffron/10 p-4 text-sm text-saffron">{error}</p>}
-      <Button type="submit" variant="saffron" size="lg" className="w-full sm:w-auto" disabled={busy || !consent}>
+      <Button type="submit" variant="saffron" size="lg" className="w-full sm:w-auto" disabled={busy || !consent || !complete}>
         {busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />} Send my details
       </Button>
+      {!complete && <p className="text-xs opacity-60">Fill in every field marked * (and upload the ID proof and photo) to enable the button.</p>}
+      <ConsentDialog
+        open={showConsent}
+        onClose={() => setShowConsent(false)}
+        onAgree={() => {
+          setConsent(true);
+          setShowConsent(false);
+        }}
+      />
     </form>
   );
 }
