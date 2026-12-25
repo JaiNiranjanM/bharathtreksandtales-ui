@@ -1,4 +1,5 @@
 import "server-only";
+import { deleteTravellerFiles, travellerFileKeys } from "../captain/files";
 import { randomBytes } from "crypto";
 import { adminDb } from "../firebase/admin";
 import type { PriceBreakdown } from "../pricing";
@@ -342,10 +343,13 @@ export async function cancelUnpaidBooking(batchId: string, travellerId: string):
     }
   }
 
+  const files = travellerFileKeys(group.map((d) => d.data() ?? {}));
   const writer = adminDb().batch();
   group.forEach((d) => writer.delete(d.ref));
   await writer.commit();
   await refreshTravellerCounts(batchId);
+  // Their ID and photo files are no longer needed. The contact stays in BTT's contact list.
+  await deleteTravellerFiles(files);
   return { removed: group.length };
 }
 

@@ -93,8 +93,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "reopen":
       await batchRef(id).update({ settledAt: null, settleNote: "", updatedAt: now });
       return NextResponse.json({ ok: true });
-    case "delete":
+    case "delete": {
+      // A batch with travellers is BTT's record of a real trip, so it is never deleted.
+      const people = await batchRef(id).collection("travellers").count().get();
+      if (people.data().count > 0) {
+        return fail("This batch has travellers, so it is kept as a record and cannot be deleted.", 409);
+      }
       await deleteBatchCompletely(id);
       return NextResponse.json({ ok: true });
+    }
   }
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CheckCheck, Download, FileUp, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SOURCE_LABEL, type TravellerDoc } from "@/lib/captain/core";
+import { SOURCE_LABEL, consentKeyOf, type TravellerDoc } from "@/lib/captain/core";
 import { api } from "@/lib/captain/client";
 import { CSV_TEMPLATE, travellersFromCsv, type CsvImportResult } from "@/lib/captain/csv";
 import { ID_TYPES } from "@/lib/captain/docs";
@@ -44,9 +44,12 @@ const toPayload = ({ advanceAmount, ...v }: Values) => ({
 export function TravellersAdmin({
   batchId,
   travellers,
+  consentIds = [],
   reminder,
 }: {
   batchId: string;
+  /** Registrations that have a signed consent on file. */
+  consentIds?: string[];
   travellers: TravellerDoc[];
   /** What a trip reminder says: the trip, the start date and the captain(s) travellers can call. */
   reminder?: { trip: string; date: string; captains: { name: string; phone: string }[]; meet: string };
@@ -56,6 +59,28 @@ export function TravellersAdmin({
   const [editing, setEditing] = useState<{ id?: string; values: Values } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [link, setLink] = useState<{ name: string; url: string; phone: string; copied: boolean } | null>(null);
+
+  async function makeConsentLink(t: TravellerDoc) {
+    setError("");
+    setBusy(true);
+    try {
+      const res = await api<{ path: string }>(url, "POST", { action: "consentLink", id: t.id });
+      const full = `${window.location.origin}${res.path}`;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(full);
+        copied = true;
+      } catch {
+        // Clipboard can be blocked; the link is shown below to copy by hand.
+      }
+      setLink({ name: t.name, url: full, phone: (t.contactPhone || t.phone).replace(/\D/g, "").slice(-10), copied });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const pending = travellers.filter((t) => t.status === "pending");
 
@@ -152,6 +177,29 @@ export function TravellersAdmin({
         <Button size="sm" variant="outline" onClick={() => setShowImport((v) => !v)}>
           <FileUp size={14} /> Import from CSV
         </Button>
+        {travellers.some((t) => t.idProofKey || t.photoKey) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-saffron"
+            disabled={busy}
+            onClick={() =>
+              confirm(
+                "Delete every traveller's ID proof and photo for this trip from storage? Use this after the trip. Payment proofs, signed consents and contact details are kept. This cannot be undone."
+              ) && run({ action: "clearDocuments" })
+            }
+          >
+            <Trash2 size={14} /> Delete ID proofs &amp; photos
+          </Button>
+        )}
+        {consentIds.length > 0 && (
+          <a
+            href={`/api/admin/batches/${batchId}/consents`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-foreground/20 px-3 text-sm font-medium hover:bg-foreground/5"
+          >
+            <Download size={14} /> Download all consents
+          </a>
+        )}
       </div>
 
       {showImport && (
@@ -289,6 +337,34 @@ export function TravellersAdmin({
 
       {error && <p className="rounded-lg bg-saffron/10 p-3 text-sm text-saffron">{error}</p>}
 
+      {link && (
+        <div className="space-y-2 rounded-xl border border-forest-light/40 bg-forest-light/10 p-4 text-sm">
+          <div className="flex items-start justify-between gap-3">
+            <p>
+              Consent link for <strong>{link.name}</strong>
+              {link.copied ? " (copied). Send it to them:" : ". Copy it and send it to them:"}
+            </p>
+            <button type="button" onClick={() => setLink(null)} aria-label="Close" className="cursor-pointer opacity-60 hover:opacity-100">
+              <X size={15} />
+            </button>
+          </div>
+          <input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} className={`${inputClass} font-mono text-xs`} />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(link.url).then(() => setLink({ ...link, copied: true }))}>
+              Copy link
+            </Button>
+            <a
+              href={`https://wa.me/${link.phone ? "91" + link.phone : ""}?text=${encodeURIComponent(`Hi ${link.name}, please read and sign your Bharath Treks & Tales participant consent here: ${link.url}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center rounded-lg bg-[#25D366] px-3 text-sm font-semibold text-white"
+            >
+              Send on WhatsApp
+            </a>
+          </div>
+        </div>
+      )}
+
       {travellers.length === 0 ? (
         <p className="text-sm opacity-60">No travellers added yet.</p>
       ) : (
@@ -335,6 +411,23 @@ export function TravellersAdmin({
                         >
                           Remind
                         </a>
+                      )}
+                      {consentIds.includes(consentKeyOf(t)) ? (
+                        <a
+                          href={`/api/admin/batches/${batchId}/consents?traveller=${t.id}`}
+                          className="rounded-full border border-forest-light/50 px-2 py-0.5 font-semibold text-forest-light hover:bg-forest-light/10"
+                        >
+                          Consent PDF
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => makeConsentLink(t)}
+                          disabled={busy}
+                          className="cursor-pointer rounded-full border border-saffron/50 px-2 py-0.5 font-semibold text-saffron hover:bg-saffron/10"
+                        >
+                          Get consent link
+                        </button>
                       )}
                       {t.advanceAmount ? (
                         <span className="rounded-full bg-royal/10 px-2 py-0.5 font-semibold text-royal-light">Advance ₹{t.advanceAmount}</span>
