@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EXPENSE_CATEGORY_IDS } from "./core";
+import { DOC_KEY_PATTERN } from "./docs";
 
 const s = z.string().trim();
 const ymd = s.regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date");
@@ -38,6 +39,13 @@ export const travellerSchema = z.object({
   emergencyPhone: s.max(30).default(""),
   medicalNotes: s.max(1000).default(""),
   notes: s.max(1000).default(""),
+  // Private documents. Left out (not defaulted) so an edit that doesn't send them never wipes what is saved.
+  idProofType: s.max(30).optional(),
+  idProofKey: s.regex(DOC_KEY_PATTERN).optional(),
+  photoKey: s.regex(DOC_KEY_PATTERN).optional(),
+  /** Advance the traveller says they paid (or BTT received) outside the website, in rupees. */
+  advanceAmount: z.number().min(0).max(10_000_000).optional(),
+  advanceProofKey: s.regex(DOC_KEY_PATTERN).optional(),
 });
 export type TravellerInput = z.infer<typeof travellerSchema>;
 
