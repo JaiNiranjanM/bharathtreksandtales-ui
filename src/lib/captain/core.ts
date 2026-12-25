@@ -115,7 +115,72 @@ export interface TravellerDoc {
   photoKey?: string;
   advanceAmount?: number;
   advanceProofKey?: string;
+  /** Set once the traveller signed through a consent link (admin-added travellers). */
+  consentId?: string;
+  /** A pending consent link: its secret. Admin only; removed when the consent is signed. */
+  consentSecret?: string;
   createdAt: number;
+}
+
+/** The signed consent that covers a traveller: a booking id, or `t_<id>` for a consent link. Empty if none. */
+export const consentKeyOf = (t: { submissionId?: string; consentId?: string }) => t.consentId || t.submissionId || "";
+
+/** What BTT pays outside suppliers for a trip: stays, van, travel and so on. Admin only. */
+export const BOOKING_CATEGORIES = [
+  { id: "stay", label: "Stay" },
+  { id: "van", label: "Van / bus" },
+  { id: "travel", label: "Travel (train, flight)" },
+  { id: "food", label: "Food" },
+  { id: "permits", label: "Permits & entry" },
+  { id: "other", label: "Other" },
+] as const;
+
+export interface BookingDoc {
+  id: string;
+  category: (typeof BOOKING_CATEGORIES)[number]["id"];
+  vendor: string;
+  phone: string;
+  /** Agreed total for this booking, when known. */
+  totalCost: number | null;
+  /** Advance already paid to the vendor. */
+  advancePaid: number;
+  /** Date the advance was paid (YYYY-MM-DD), or empty. */
+  date: string;
+  note: string;
+  createdAt: number;
+}
+
+export const NOTE_KINDS = [
+  { id: "quotation", label: "Quotation" },
+  { id: "enquiry", label: "Enquiry contact" },
+  { id: "other", label: "Other note" },
+] as const;
+
+export interface PlanNoteDoc {
+  id: string;
+  kind: (typeof NOTE_KINDS)[number]["id"];
+  title: string;
+  /** Person or company the note is about. */
+  contactName: string;
+  phone: string;
+  /** Quoted amount, when there is one. */
+  amount: number | null;
+  details: string;
+  createdAt: number;
+}
+
+/** One signed consent per registration: the booker signs for everyone in it. Stored with the text that was shown. */
+export interface ConsentDoc {
+  id: string; // the submission id
+  version: string;
+  /** JSON of the consent sections as they were when signed. */
+  text: string;
+  signerName: string;
+  relationship: string;
+  ip: string;
+  signedAt: number;
+  /** Names of everyone covered, in the order they were registered. */
+  travellers: { id?: string; name: string }[];
 }
 
 export interface AdvanceDoc {

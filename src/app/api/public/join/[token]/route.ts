@@ -33,6 +33,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       source: "link",
       contact: { name: first.name, phone: first.phone, email: "" },
       travellers: parsed.data.travellers,
+      signature: parsed.data.signature,
+      ip: clientIp(request),
     });
     if (result.added > 0) {
       const adminUrl = `${siteOrigin(request)}/admin/batches/${batch.id}`;

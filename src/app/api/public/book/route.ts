@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const parsed = bookSubmitSchema.safeParse(raw);
   if (!parsed.success) return fail(zodMessage(parsed.error));
-  const { tripId, date, contact, travellers, coupon: couponInput, addOns: addOnIds } = parsed.data;
+  const { tripId, date, contact, travellers, coupon: couponInput, addOns: addOnIds, signature } = parsed.data;
 
   // Malformed and bot submissions were turned away above without touching the database.
   if (!isFirebaseConfigured()) return fail("Booking is not available right now. Please contact BTT.", 503);
@@ -79,6 +79,8 @@ export async function POST(request: Request) {
       contact,
       travellers,
       addOns: chosenAddOns.map((a) => a.label),
+      signature,
+      ip: clientIp(request),
     });
     const { submissionId, ...publicResult } = result;
     let payment: PaymentSession | null = null;

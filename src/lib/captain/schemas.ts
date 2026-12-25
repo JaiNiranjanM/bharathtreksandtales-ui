@@ -56,6 +56,27 @@ export const advanceSchema = z.object({
   note: s.max(300).default(""),
 });
 
+const optionalYmd = z.union([z.literal(""), ymd]).default("");
+
+export const bookingSchema = z.object({
+  category: z.enum(["stay", "van", "travel", "food", "permits", "other"]),
+  vendor: s.min(1, "Enter who it is booked with").max(120),
+  phone: s.max(30).default(""),
+  totalCost: z.number().min(0).max(100_000_000).nullable().default(null),
+  advancePaid: z.number().min(0, "Enter the advance paid, or 0").max(100_000_000),
+  date: optionalYmd,
+  note: s.max(500).default(""),
+});
+
+export const planNoteSchema = z.object({
+  kind: z.enum(["quotation", "enquiry", "other"]),
+  title: s.min(1, "Give the note a short title").max(120),
+  contactName: s.max(120).default(""),
+  phone: s.max(30).default(""),
+  amount: z.number().min(0).max(100_000_000).nullable().default(null),
+  details: s.max(3000).default(""),
+});
+
 export const settlementSchema = z.object({
   direction: z.enum(["captain_to_btt", "btt_to_captain"]),
   amount,
@@ -94,11 +115,37 @@ export const contactSchema = z.object({
   email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email("Enter a valid email"))]).default(""),
 });
 
+/** What people registering themselves must give. BTT-added and imported travellers may leave these out. */
+const required = (what: string) => s.min(1, `${what} is required for every traveller`);
+export const publicTravellerSchema = travellerSchema.extend({
+  phone,
+  age: z.number({ error: "Age is required for every traveller" }).int().min(0).max(120),
+  gender: required("Gender").max(20),
+  pickupPoint: required("Pickup point").max(120),
+  emergencyName: required("Emergency contact name").max(120),
+  emergencyPhone: phone,
+  medicalNotes: required("Medical information (write None if there is none)").max(1000),
+  advanceAmount: z.number({ error: "Advance paid is required (enter 0 if unpaid)" }).min(0).max(10_000_000),
+  idProofType: z.string({ error: "ID proof type is required" }).trim().min(1, "ID proof type is required").max(30),
+  idProofKey: z
+    .string({ error: "An ID proof upload is required for every traveller" })
+    .regex(DOC_KEY_PATTERN, "An ID proof upload is required for every traveller"),
+  photoKey: z
+    .string({ error: "A photo upload is required for every traveller" })
+    .regex(DOC_KEY_PATTERN, "A photo upload is required for every traveller"),
+});
+
 const registrationBase = {
   travellers: z
-    .array(travellerSchema)
+    .array(publicTravellerSchema)
     .min(1, "Add at least one traveller")
     .max(MAX_PEOPLE_PER_SUBMISSION, `You can register up to ${MAX_PEOPLE_PER_SUBMISSION} people at a time`),
+  /** The typed signature of the person agreeing to the consent for everyone in this submission. */
+  signature: z.object({
+    name: s.min(2, "Type your full name to sign").max(120),
+    /** Relationship to a minor, when a parent or guardian is signing. */
+    relationship: s.max(60).default(""),
+  }),
   consent: z.boolean().refine((v) => v === true, "Please tick the box to agree before sending"),
   /** Honeypot: real people never see this field, so it must stay empty. */
   website: s.max(0).default(""),

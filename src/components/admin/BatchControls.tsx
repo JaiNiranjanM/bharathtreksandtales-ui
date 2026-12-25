@@ -25,7 +25,9 @@ export function BatchControls({
   batch,
   state,
   pendingClaims,
+  hasTravellers,
 }: {
+  hasTravellers: boolean;
   batch: BatchDoc;
   state: AccessState;
   pendingClaims: number;
@@ -33,6 +35,8 @@ export function BatchControls({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typed, setTyped] = useState("");
 
   async function run(action: string, body: Record<string, unknown>) {
     setError("");
@@ -73,10 +77,6 @@ export function BatchControls({
     }
   }
 
-  function remove() {
-    const typed = prompt("This deletes the batch, its travellers, expenses and bill files for good.\nType DELETE to confirm.");
-    if (typed === "DELETE") run("delete", {});
-  }
 
   return (
     <Section title="Captain access & settlement">
@@ -146,10 +146,38 @@ export function BatchControls({
       {error && <p className="rounded-lg bg-saffron/10 p-3 text-sm text-saffron">{error}</p>}
 
       <div className="border-t border-foreground/10 pt-4">
-        <Button variant="ghost" className="text-saffron" onClick={remove} disabled={busy !== null}>
-          <Trash2 size={15} /> Delete this batch
-        </Button>
+        {hasTravellers ? (
+          <p className="text-xs opacity-60">
+            This batch has travellers, so it is kept as BTT&apos;s record and can&apos;t be deleted. (A batch with no travellers can be deleted.)
+          </p>
+        ) : (
+          <Button variant="ghost" className="text-saffron" onClick={() => { setTyped(""); setConfirmDelete(true); }} disabled={busy !== null}>
+            <Trash2 size={15} /> Delete this batch
+          </Button>
+        )}
       </div>
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={() => setConfirmDelete(false)}>
+          <div role="alertdialog" aria-modal="true" className="w-full max-w-md space-y-4 rounded-2xl border border-foreground/15 bg-background p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-heading text-lg font-bold">Delete this batch?</h3>
+            <p className="text-sm opacity-80">
+              <strong>{batch.tripTitle}</strong> ({prettyDate(batch.startDate)}) will be removed for good, with its expenses, advances, bookings, notes and bill files. A confirmed trip should be kept as a record. This cannot be undone.
+            </p>
+            <label className="block text-sm">
+              Type <strong>DELETE</strong> to confirm
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus className="mt-1.5 w-full rounded-lg border border-foreground/20 bg-transparent px-3 py-2 text-sm focus:border-royal-light focus:outline-none" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirmDelete(false)}>
+                Keep it
+              </Button>
+              <Button variant="saffron" size="sm" disabled={typed.trim() !== "DELETE" || busy !== null} onClick={() => run("delete", {})}>
+                {busy === "delete" ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete for good
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </Section>
   );
 }
