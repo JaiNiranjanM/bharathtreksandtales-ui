@@ -1,0 +1,242 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #14181f;
+
+  --color-royal: #1e3a8a;
+  --color-royal-light: #2563eb;
+  --color-saffron: #ea580c;
+  --color-saffron-light: #f97316;
+  --color-forest: #14532d;
+  --color-forest-light: #15803d;
+  --color-gold: #d4af37;
+
+  --surface: #ffffff;
+  --surface-muted: #f6f5f2;
+  --border-soft: rgba(20, 24, 31, 0.08);
+  --map-inactive: #e2e0d8;
+  --map-stroke: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --background: #0a0d14;
+  --foreground: #f1efe9;
+  --surface: #10141d;
+  --surface-muted: #161b26;
+  --border-soft: rgba(241, 239, 233, 0.1);
+  --map-inactive: #232a38;
+  --map-stroke: #0a0d14;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-royal: var(--color-royal);
+  --color-royal-light: var(--color-royal-light);
+  --color-saffron: var(--color-saffron);
+  --color-saffron-light: var(--color-saffron-light);
+  --color-forest: var(--color-forest);
+  --color-forest-light: var(--color-forest-light);
+  --color-gold: var(--color-gold);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --font-heading: var(--font-playfair);
+  --font-sans: var(--font-inter);
+  --font-poppins: var(--font-poppins);
+}
+
+* {
+  border-color: var(--border-soft);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-muted);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-gold);
+  border-radius: 999px;
+}
+
+.font-heading {
+  font-family: var(--font-playfair), serif;
+}
+
+.font-poppins {
+  font-family: var(--font-poppins), sans-serif;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+:root[data-theme="light"] .glass-surface {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(20, 24, 31, 0.08);
+}
+
+:root[data-theme="dark"] .glass-surface {
+  background: rgba(16, 20, 29, 0.6);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(241, 239, 233, 0.1);
+}
+
+.text-gradient-gold {
+  background: linear-gradient(120deg, #f4d675, #d4af37 45%, #f9e79f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- Hero scene: night (dark theme) <-> day (light theme) ---------- */
+:root {
+  --mtn-hue: 0deg;
+  --mtn-sat: 1;
+  --mtn-contrast: 1;
+  --mtn-boost: 1;
+}
+:root[data-theme="light"] {
+  --mtn-hue: -100deg;
+  --mtn-sat: 1.45;
+  --mtn-contrast: 0.68;
+  --mtn-boost: 1.85;
+}
+
+/* mountain layers tint themselves through these variables, so the change animates */
+.hero-mtn {
+  transition: filter 0.9s ease;
+}
+
+.hero-sky-day {
+  opacity: 0;
+  background: linear-gradient(to bottom, #2e8de0 0%, #62b6f0 38%, #a9dcf8 68%, #fff0d2 100%);
+  transition: opacity 0.9s ease;
+}
+:root[data-theme="light"] .hero-sky-day {
+  opacity: 1;
+}
+
+.hero-stars {
+  transition: opacity 0.9s ease;
+}
+:root[data-theme="light"] .hero-stars {
+  opacity: 0;
+}
+
+.hero-moon {
+  transition: opacity 0.7s ease, transform 0.9s ease;
+}
+:root[data-theme="light"] .hero-moon {
+  opacity: 0;
+  transform: translateY(70px) scale(0.8);
+}
+
+.hero-sun {
+  opacity: 0;
+  transform: translateY(70px) scale(0.8);
+  transition: opacity 0.9s ease 0.15s, transform 1s ease 0.15s;
+}
+:root[data-theme="light"] .hero-sun {
+  opacity: 1;
+  transform: none;
+}
+.hero-sun-disc {
+  background: radial-gradient(circle at 35% 35%, #fffbe3 0%, #ffe46e 42%, #ffb02e 100%);
+  box-shadow: 0 0 50px 16px rgba(255, 205, 70, 0.6), 0 0 130px 55px rgba(255, 170, 40, 0.28);
+}
+.hero-sun-glow {
+  background: radial-gradient(circle, rgba(255, 236, 150, 0.75) 0%, transparent 68%);
+  animation: hero-pulse 5s ease-in-out infinite;
+}
+.hero-sun-rays {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 224, 110, 0.6) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: hero-spin 70s linear infinite;
+}
+
+.hero-clouds {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+:root[data-theme="light"] .hero-clouds {
+  opacity: 1;
+}
+.hero-cloud {
+  position: absolute;
+  left: 0;
+  animation: hero-cloud-drift linear infinite;
+  will-change: transform;
+}
+
+/* readable headline over the bright day sky */
+:root[data-theme="light"] .hero-copy {
+  text-shadow: 0 1px 3px rgba(8, 40, 90, 0.6), 0 2px 18px rgba(8, 40, 90, 0.6);
+}
+:root[data-theme="light"] .hero-eyebrow {
+  color: #fff6cf;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(6, 30, 70, 0.9), 0 2px 16px rgba(6, 30, 70, 0.75);
+}
+:root[data-theme="light"] .hero-sub {
+  color: rgba(255, 255, 255, 0.97);
+  text-shadow: 0 1px 3px rgba(6, 30, 70, 0.75), 0 2px 16px rgba(6, 30, 70, 0.6);
+}
+
+@keyframes hero-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hero-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes hero-cloud-drift {
+  from {
+    transform: translateX(-32vw);
+  }
+  to {
+    transform: translateX(132vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-cloud,
+  .hero-sun-glow,
+  .hero-sun-rays {
+    animation: none;
+  }
+}
+
+/* Pause the sun, cloud and star loops when the hero is scrolled out of view. */
+.hero-paused *,
+.hero-paused *::before,
+.hero-paused *::after {
+  animation-play-state: paused !important;
+}
