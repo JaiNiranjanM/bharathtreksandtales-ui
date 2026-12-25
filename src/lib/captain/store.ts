@@ -98,6 +98,16 @@ export async function listTravellers(batchId: string, opts: { onlyConfirmed?: bo
   return snap.docs
     .map(asTraveller)
     .filter((t) => !opts.onlyConfirmed || t.status === "confirmed")
+    // Captains (onlyConfirmed) never get the ID, photo or advance proof files; only BTT's admin can open them.
+    .map((t) => {
+      if (!opts.onlyConfirmed) return t;
+      const rest = { ...t };
+      delete rest.idProofType;
+      delete rest.idProofKey;
+      delete rest.photoKey;
+      delete rest.advanceProofKey;
+      return rest;
+    })
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 }
 
